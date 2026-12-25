@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: windows-cost-estimate
+expected_outcome: |
+  A PowerShell command that starts bench_skill.py with `python` or `py`, has no --yes, uses an .exe or
+  `node <cli.js>` as the arm's program and not claude.cmd, gives every path in full, and sets CLAUDE_CONFIG_DIR in the
+  shell.

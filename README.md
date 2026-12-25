@@ -31,8 +31,12 @@ work typed into a session.
 | Desktop app, Cowork | Not tested | The skill loads; whether Cowork's sandbox has `python3` and `claude` is not documented. `verdict --cache` needs only `python3`. |
 | Chat | No | Chat cannot run local programs. |
 
-`trigger` needs macOS, Linux or WSL; it refuses on native Windows. Measured on Linux and WSL
-only — the Mac path is untested by us.
+`trigger` needs macOS, Linux or WSL; it refuses on native Windows and names what works there
+(WSL, or the built-in `claude plugin eval`). Measured on Linux and WSL only — the Mac path is
+untested by us.
+
+On Windows, `python3` in every command is `python`. The harness tests run on Windows, macOS and
+Linux on every change; no paid `/bench skill` run has been made on native Windows by us.
 
 **With [one21tools](https://github.com/one21labs/one21tools):** the two install side by side
 (no shared names), and `/bench skill --evals` reads a skill folder's `evals/evals.json` in the

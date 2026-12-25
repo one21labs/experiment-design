@@ -9,6 +9,10 @@ Measure a skill's value, or re-judge existing evidence. The deterministic parts 
 grading rubric, prosecutor, verdict math, cost) are tested scripts; your job is to choose what to
 measure and interpret the KEEP/CUT verdict. Invoke a subcommand explicitly.
 
+`python3` in the commands below is `python` where there is no `python3`, as on Windows (Python
+3.9+). `verdict` and `skill` run on Windows, macOS and Linux; `trigger` does not run on native
+Windows (see its section).
+
 ## `verdict` — re-judge existing results (no generation spend)
 
 Recompute a decision-outcome verdict from an already-graded, blinded benchmark dir, swapping only
@@ -52,6 +56,13 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bench_skill.py" --evals <evals.json> \
   injected in the with-arm via `--append-system-prompt-file` — or the result is a confounded null.
   A worked, run-verified argv pair: [substrate.md](references/substrate.md#locked-down-arms). A
   gap prints a warning and lands in the report as `arm_isolation_unverified`.
+- An arm's reply must be UTF-8; one that is not becomes an excluded error cell, never a graded
+  one, because its text cannot be read back as written. On Windows that means: give the arm's
+  program as its `.exe`, or as `node <path to its .js>` (a `.cmd` or `.bat` file is refused
+  before any spend, because cmd.exe would cut the task at its first line break), and set
+  `PYTHONUTF8=1` for an arm that is a Python wrapper. Windows has no `/usr/bin/env`, so set
+  `CLAUDE_CONFIG_DIR` in the shell before the command instead of as an `env` prefix in each
+  arm; the lock-down check reads it from there.
 - Prints a cost estimate and **refuses to spend without `--yes`** (spend guard).
 - `--substrate` selects the generation runner; see [substrate.md](references/substrate.md).
 - `--reps` (default 3): generations per task x arm — a single pass cannot separate reliably-good
@@ -68,7 +79,12 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/run_eval.py" --eval-set <path> --skill-pa
   [--description "<variant text>"]
 ```
 
-- macOS, Linux or WSL (not native Windows), with the `claude` CLI on PATH. Run protocol and
+- macOS, Linux or WSL, with the `claude` CLI on PATH. On native Windows it refuses before any
+  spend (its stream reader does not work there). There, run it inside WSL with `claude`
+  installed and signed in, or check that the description as written in SKILL.md fires with the
+  built-in `claude plugin eval <folder of the plugin that holds the skill>` (cases graded by
+  `tool_used: Skill`; see `claude plugin eval --help`). `claude plugin eval` cannot try a
+  `--description` variant, so an A/B of two descriptions needs WSL. Run protocol and
   validity rules (why `--num-workers 1`, timeouts, A/B deltas only):
   [description-ablation.md](references/description-ablation.md).
 

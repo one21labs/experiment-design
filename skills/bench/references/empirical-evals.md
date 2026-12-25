@@ -110,7 +110,11 @@ bias, family blind spots, and judge noise. Mitigation stack, in priority order:
    family bias at all; eval authors write assertions to be executable wherever possible.
    In `/bench skill`, write one as `{"text": ..., "check": [absolute argv]}`: the check reads
    the arm's reply on stdin (and at `$BENCH_OUTPUT_FILE`), exit 0 = met, 1 = not met, anything
-   else or a timeout = an excluded error cell. The judge grades only the other expectations
+   else or a timeout = an excluded error cell. The reply arrives as UTF-8 bytes with its line
+   ends unchanged, on every system: a Python check is run with `PYTHONUTF8=1` so `open()` and
+   `sys.stdin` read it correctly; a check in any other language must decode UTF-8 itself (a
+   check that crashes on a curly quote exits 1 in most languages, which reads as "not met").
+   The judge grades only the other expectations
    and is not called when none remain. Checks run in an empty temp dir with a timeout and
    nothing more, so a check that runs model-written code brings its own sandbox (docker, say).
 2. **Planted-defect calibration.** Per benchmark cycle, grade a small known-truth set: real
