@@ -50,8 +50,17 @@ its home is the script that regenerates it, not git.
   (one retry on timeout/nonzero exit) and `summarize_call(call)` (envelope figures + wall-clock +
   start/end timestamps), plus the per-cell grid mechanics `fresh_copy(src)` and
   `capture_artifacts(workdir, src)` (#191: capture for EVERY arm, never pre-existing corpus
-  files). New harnesses import this; never copy it — start from `templates/grid.py`.
+  files). `neutral_cwd` refuses a temp dir at or below a CLAUDE.md, `fresh_copy` a link that leads
+  out of the scenario, and `capture_artifacts` a file that is not UTF-8; it keeps files whole unless
+  given a `limit`, and marks the cut. New harnesses import this; never copy it — start from
+  `templates/grid.py`.
   The two pre-#110 harnesses keep their copies as append-only snapshots.
+
+## proc.py
+
+- `run(argv, input, timeout, **kw)` — `subprocess.run`, except that on Windows a timeout ends the
+  whole process tree. There a grandchild can keep the pipes open, and `subprocess.run` then waits
+  for it long past the limit. Arms, checks and the command judge use it.
 
 ## artifact_check.py / blind.py / benchstats.py (#191 hardening)
 

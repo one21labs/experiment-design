@@ -219,7 +219,7 @@ class TestJudge(unittest.TestCase):
         for flag in ("--disable-slash-commands", "--strict-mcp-config"):
             self.assertIn(flag, cmd)
         self.assertNotIn("prompt", " ".join(cmd))  # prompt on stdin, not argv
-        self.assertIn("prompt", kw["input"])
+        self.assertIn(b"prompt", kw["input"])
 
     def test_claude_judge_uses_the_callers_login_not_the_repo_private_config_dir(self):
         # build_env's fallback ($HOME/issue30/claude-config) exists only on this repo's machine;
@@ -417,7 +417,8 @@ class TestJudge(unittest.TestCase):
              ok(bad)),
         ]
         for name, j, r in cases:
-            with patch.object(judge.subprocess, "run", return_value=r):
+            with patch.object(judge.subprocess, "run", return_value=r), \
+                    patch.object(judge.proc, "run", return_value=r):
                 with self.assertRaises(judge.JudgeError, msg=name) as ctx:
                     j.grade("prompt", {"type": "object"})
             self.assertNotIsInstance(ctx.exception, judge.JudgeUnreachable, name)
@@ -533,6 +534,81 @@ class TestJudge(unittest.TestCase):
         with self.assertRaises(judge.JudgeError) as ctx:
             judge.resolve_judge("copilot", which=_which({"claude"}), env={})
         self.assertIn("COPILOT_BIN", str(ctx.exception))
+
+
+class OutsideReview(unittest.TestCase):
+    """Outside review, December 2026."""
+    _stub_judge = TestJudge._stub_judge
+    _started_with_python = TestJudge._started_with_python
+    _command_judge = TestJudge._command_judge
+
+    def _judges(self):
+        return (("command", self._command_judge(), None),
+                ("grok", judge.GrokJudge(bin="/usr/bin/grok"), self._stub_judge()),
+                ("claude", judge.ClaudeJudge(bin="/nonexistent/claude"), self._stub_judge()),
+                ("copilot", judge.CopilotJudge(bin="/usr/bin/copilot", env={}), self._stub_judge()))
+
+    def test_every_judge_gets_the_prompts_line_ends_unchanged(self):
+        # Windows text mode turned "\n" into "\r\n" on the way to the judge.
+        import contextlib
+        exact = STUB_JUDGE.replace('encoding="utf-8")', 'encoding="utf-8", newline="")')
+        self.assertNotEqual(exact, STUB_JUDGE)
+        for name, j, stub in self._judges():
+            if stub:
+                with open(stub, "w", encoding="utf-8") as f:
+                    f.write(exact)
+            with self.subTest(name), (self._started_with_python(stub) if stub
+                                      else contextlib.nullcontext()):
+                got = j.grade("A\nB\r\nC", {"type": "object"})
+                self.assertTrue(got["prompt"].startswith("A\nB\r\nC"), ascii(got["prompt"][:12]))
+
+    def test_a_reply_with_no_utf8_form_is_a_judge_error_not_a_question_mark(self):
+        import contextlib
+        for name, j, stub in self._judges():
+            with self.subTest(name), (self._started_with_python(stub) if stub
+                                      else contextlib.nullcontext()):
+                with self.assertRaises(judge.JudgeError):
+                    j.grade("reply: \ud800", {"type": "object"})
+
+    def test_a_nul_in_the_prompt_is_a_judge_error_for_copilot(self):
+        j = judge.CopilotJudge(bin=sys.executable, env={})
+        with self.assertRaises(judge.JudgeError):
+            j.grade("a\0b", {"type": "object"})
+
+    def test_grok_keeps_its_own_result_when_the_prompt_file_is_already_gone(self):
+        j, stub = judge.GrokJudge(bin="/usr/bin/grok"), self._stub_judge()
+        with open(stub, "a", encoding="utf-8") as f:
+            f.write('\nimport os; os.unlink(argv[argv.index("--prompt-file") + 1])\n')
+        with self._started_with_python(stub):
+            self.assertEqual(j.grade("p", {"type": "object"})["prompt"], "p")
+
+    def test_copilot_events_are_split_on_line_feeds_only_and_odd_ones_skipped(self):
+        out = ('{"type":"x","data":[1]}\n{"type":"x","data":{"model":"gpt-5"},"n":%s}\n' % ("1" * 5000)
+               + '{"type":"a","data":{"chosenModel":"gpt-5"}}\n'
+               + '{"type":"assistant.message","data":{"content":"a\u2028b"}}\n')
+        self.assertEqual(judge.parse_copilot_jsonl(out), ("a\u2028b", "gpt-5"))
+
+    def test_copilot_is_attributed_to_the_model_that_wrote_the_answer(self):
+        out = ('{"type":"session.start","data":{"model":"gpt-5"}}\n'
+               '{"type":"assistant.message","data":{"model":"claude-opus-4-8","content":"{}"}}\n')
+        self.assertEqual(judge.parse_copilot_jsonl(out)[1], "claude-opus-4-8")
+
+    def test_a_reply_json_cannot_hold_is_a_judge_error(self):
+        for text in ("[" * 200000, "1" * 5000):
+            with self.assertRaises(judge.JudgeError):
+                judge.met_map(judge.parse_reply(text, "x"), 1)
+
+    def test_a_command_judge_that_times_out_returns_on_time(self):
+        # Windows: the shell was killed, its child kept the pipes open and the call waited for it.
+        import shlex, subprocess, time
+        argv = [sys.executable, "-c", "import time; time.sleep(12)"]
+        cmd = subprocess.list2cmdline(argv) if os.name == "nt" else " ".join(map(shlex.quote, argv))
+        j = judge.CommandJudge(timeout=1.5, env={"SKILL_BENCH_JUDGE_CMD": cmd,
+                                                 "SKILL_BENCH_JUDGE_MODEL": "gpt-5"})
+        start = time.monotonic()
+        with self.assertRaises(judge.JudgeUnreachable):
+            j.grade("p", {"type": "object"})
+        self.assertLess(time.monotonic() - start, 9)
 
 
 if __name__ == "__main__":

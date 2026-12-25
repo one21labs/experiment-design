@@ -9,10 +9,13 @@ it), so reading the reply in text mode works too. It runs in a fresh empty temp 
 and the parent session detached, and the dir is deleted after. Nothing more is isolated: a check
 that runs model-written code owns any deeper sandbox (wrap it in docker, say). Any other exit, a
 timeout, or a check that will not launch is a CheckError: the cell is recorded and excluded, never
-scored as not met, the same rule the judge's failures follow. An executable check has no family
+scored as not met, the same rule the judge's failures follow. One case that rule cannot see: a Python
+check that dies on an exception also exits 1. It is scored not met (json.load on a reply that is not
+JSON is often the whole check) and named in the report, so a broken check shows. An executable check has no family
 bias at all (skills/bench/references/empirical-evals.md, "Mechanize first").
 """
-import io, os, shutil, subprocess, tempfile
+import io, os, re, shutil, subprocess, tempfile
+import proc
 from hermetic_driver import detached_env
 
 
@@ -30,9 +33,23 @@ def text_of(expectation):
     return expectation.get("text", "") if isinstance(expectation, dict) else expectation
 
 
-def run_check(argv, output, timeout=120):
-    """Run one check against an arm's reply -> True (exit 0) / False (exit 1); else CheckError."""
-    d = tempfile.mkdtemp(prefix="bench-check-")
+def uncaught_exception(stderr):
+    """Pure: the last line of a Python traceback that ended a check, or None. A failed `assert`
+    is how a check says "not met", so AssertionError is not reported."""
+    lines = [x for x in stderr.strip().splitlines() if x.strip()]
+    if (lines and re.match(r"[\w.]+(:|$)", lines[-1]) and not lines[-1].startswith("AssertionError")
+            and any(x.startswith("Traceback (most recent call last):") for x in lines)):
+        return lines[-1][-200:]
+    return None
+
+
+def run_check(argv, output, timeout=120, crashes=None):
+    """Run one check against an arm's reply -> True (exit 0) / False (exit 1); else CheckError.
+    `crashes`, a list, gets a line for each exit 1 that was an uncaught Python exception."""
+    try:
+        d = tempfile.mkdtemp(prefix="bench-check-")
+    except OSError as e:
+        raise CheckError(f"check {argv[0]} not run: no temp dir ({e})")
     try:
         path = os.path.join(d, "output.txt")
         # Bytes, not text mode: text mode writes the platform's encoding (cp1252 on Windows) and
@@ -47,8 +64,11 @@ def run_check(argv, output, timeout=120):
                 f"a truncated or badly decoded JSON envelope), which has no UTF-8 form, so the "
                 f"check cannot be given the reply. The cell is excluded, not scored. Next: "
                 f"rerun the cell, or fix where the reply is decoded so the pair stays whole.")
-        with open(path, "wb") as f:
-            f.write(data)
+        try:
+            with open(path, "wb") as f:
+                f.write(data)
+        except OSError as e:
+            raise CheckError(f"check {argv[0]} not run: the reply could not be written ({e})")
         env = {**detached_env(), "BENCH_OUTPUT_FILE": path}
         # A Python check that reads the reply in text mode (open(path), sys.stdin.read()) must
         # read it as the UTF-8 it is. Without this, Windows decodes it as cp1252: a needle is
@@ -56,13 +76,15 @@ def run_check(argv, output, timeout=120):
         # setdefault on every system: the caller's own choice wins.
         env.setdefault("PYTHONUTF8", "1")
         try:
-            r = subprocess.run(argv, input=data, capture_output=True,
-                               timeout=timeout, cwd=d, env=env)
+            r = proc.run(argv, input=data, timeout=timeout, cwd=d, env=env)
         except subprocess.TimeoutExpired:
             raise CheckError(f"check {argv[0]} timeout after {timeout}s")
-        except OSError as e:
+        except (OSError, ValueError) as e:  # ValueError: a NUL in an argument
             raise CheckError(f"check did not launch: {e}")
         if r.returncode in (0, 1):
+            died = r.returncode and uncaught_exception(r.stderr.decode("utf-8", "replace"))
+            if died and crashes is not None:
+                crashes.append(f"{' '.join(argv)[:200]}: {died}")
             return r.returncode == 0
         # What the check printed is only quoted here, stderr before stdout, read as UTF-8 on
         # every system (the platform's encoding shows UTF-8 as mojibake on Windows) with any

@@ -74,9 +74,14 @@ def run_cell(scenario, src, context, rep, arm, env, out, state, lock, cap, est):
     workdir = fresh_copy(src)
     call = do_call(context + spec["suffix"], MODEL, env, workdir, timeout=TIMEOUT_S,
                    allow=spec["allow"], extra_args=spec["extra_args"])
-    artifacts = capture_artifacts(workdir, src)
+    artifacts, capture_error = {}, None
+    try:
+        artifacts = capture_artifacts(workdir, src)
+    except ValueError as e:  # a file that cannot be read back as written: an ERROR cell
+        capture_error = str(e)
     shutil.rmtree(workdir, ignore_errors=True)
     summary = summarize_call(call, requested_model=MODEL)
+    summary["error"] = summary["error"] or capture_error
     summary["cell_cost_usd"] = summary.get("cost_usd") or 0.0
     summary["charged_usd"] = call_charge_usd(summary, est[arm])  # a retry bills both attempts
     # The overwritten ERROR cell's calls were billed: carry them forward (spent_so_far sums them).
@@ -116,6 +121,8 @@ def main():
         sys.exit(f"CLAUDE_CONFIG_DIR {env['CLAUDE_CONFIG_DIR']} does not exist: create a "
                  f"credentials-only Claude config dir and set $SKILL_BENCH_CONFIG_DIR to it "
                  f"(README, Portability)")
+    if not shutil.which("claude", path=env["PATH"]):  # else every cell is an ERROR cell, charged
+        sys.exit("claude is not on PATH: install the CLI (https://code.claude.com/docs/en/setup)")
     # Seed with prior invocations' committed spend so the ceiling backstop below compares
     # CUMULATIVE cost across checkpoint/resume, not this invocation's alone (#233).
     state = {"spent": spent_so_far(out), "reserved": 0.0, "halt": False}
