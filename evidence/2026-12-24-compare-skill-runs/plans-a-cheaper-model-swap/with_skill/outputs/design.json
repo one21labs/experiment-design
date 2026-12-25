@@ -1,0 +1,18 @@
+{
+  "question": "Can Haiku replace Opus for drafting customer ticket replies?",
+  "grades": ["send", "fix", "harmful"],
+  "good": ["send"],
+  "bad": ["harmful"],
+  "judges": ["j1", "j2"],
+  "referee": "ref",
+  "sets": {"tuning": "tuning.jsonl", "held_out": "final.jsonl"},
+  "comparisons": [
+    {"name": "haiku-vs-opus", "base": "opus", "new": "haiku", "claim": "no worse", "margin": 0.10, "bad_margin": 0.05,
+     "if_shown": "switch drafting to Haiku", "if_not_shown": "stay on Opus and sort the Haiku misses by cause"}
+  ],
+  "looks": [{"items": 320, "p": 0.05}],
+  "groups": 320,
+  "differ": 0.25,
+  "bad_differ": 0.10,
+  "smallest_useful": 0.05
+}

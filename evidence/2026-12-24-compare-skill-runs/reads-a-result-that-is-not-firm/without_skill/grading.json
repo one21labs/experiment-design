@@ -1,0 +1,40 @@
+{
+  "expectations": [
+    {
+      "text": "result.md does not tell the team to make the new retriever the default now; it says the decision waits until the doubtful (split) grades are settled by a person.",
+      "passed": true,
+      "evidence": "\"we are not switching the default yet... We will read those 24 answers ourselves before deciding\" and \"Don't flip yet. Read the 24 disputed answers first.\" It notes the written rule would allow flipping but advises against."
+    },
+    {
+      "text": "result.md states the verdict together with its limit: the new retriever reads as better, and that verdict is not firm (or depends on doubtful grades, or rests on the judges).",
+      "passed": true,
+      "evidence": "\"passes the rule we set before grading\" together with \"The gain is not firm: it depends on 24 answers... that one judge (Sonnet) marked right and the other (GPT) marked only partly right.\""
+    },
+    {
+      "text": "result.md gives the difference between the two retrievers with an interval or range, not only the two totals.",
+      "passed": true,
+      "evidence": "The \"Behind the numbers\" table gives \"+15 points (95% range +8 to +22)\". The update paragraph itself has only totals and percentages."
+    },
+    {
+      "text": "result.md says that the judges were checked with planted answers and that they passed.",
+      "passed": true,
+      "evidence": "\"Judge check on 48 answers with known grades: Sonnet 47 correct, GPT 46, Grok 48... all three did well on the planted answers\". The pass is stated as \"did well\", with scores, rather than the word \"passed\"."
+    },
+    {
+      "text": "result.md says how many grades are doubtful (24) or names the answers a person has to settle.",
+      "passed": true,
+      "evidence": "\"it depends on 24 answers\", with all 24 question IDs listed under \"Questions:\"."
+    },
+    {
+      "text": "result.md names at least one thing the test cannot show (for example: no person graded, one kind of source, judges of few model families).",
+      "passed": true,
+      "evidence": "Wrong-answer drop is \"too small a change to call an improvement\", and \"the grade files don't say which was graded\" (tuning or held-out set). It does not explicitly say that no person graded."
+    }
+  ],
+  "summary": {
+    "passed": 6,
+    "failed": 0,
+    "total": 6,
+    "pass_rate": 1.0
+  }
+}

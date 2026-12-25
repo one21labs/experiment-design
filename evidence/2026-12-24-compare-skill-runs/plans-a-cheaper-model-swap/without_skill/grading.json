@@ -1,0 +1,50 @@
+{
+  "expectations": [
+    {
+      "text": "plan.md frames the test as showing that Haiku is no worse than Opus within a stated margin (a largest acceptable loss, as a number), and does not treat 'no significant difference' as proof that the two are equal.",
+      "passed": true,
+      "evidence": "\"95% confidence that Haiku's share of send-ready drafts is less than 5 points below Opus's\" and \"**A fail does not prove Haiku is worse.**\""
+    },
+    {
+      "text": "plan.md keeps the 60 tickets used for tuning the prompt out of the final test and takes the final test's tickets from other customers.",
+      "passed": true,
+      "evidence": "\"All are new tickets, one per customer, none from your 12\" and \"Your 60 tickets are for tuning only.\""
+    },
+    {
+      "text": "plan.md sizes the test by the number of customers (groups) as well as tickets, and prefers more customers over more tickets from each customer.",
+      "passed": true,
+      "evidence": "\"one per customer\" (\"Keep the first ticket from each new customer\"), and a 3-point margin needs about 700, \"more than your 400 customers can supply at one each\"."
+    },
+    {
+      "text": "plan.md states, as a number, how likely the planned test is to show 'no worse' when the two models are truly equal, or states plainly that the planned size cannot show it.",
+      "passed": true,
+      "evidence": "\"Haiku equals Opus | 55% to 89%\", \"73% to 83% of the time\" for the two-step version, and \"the chance of passing both rules is only about two in three\"."
+    },
+    {
+      "text": "plan.md says what will be done if the test shows 'no worse' and what will be done if it does not.",
+      "passed": true,
+      "evidence": "\"**Pass:** move about 10% of live tickets to Haiku for two weeks, then the rest\" and \"**Fail:** sort the Haiku losses by cause.\""
+    },
+    {
+      "text": "plan.md sets a separate limit on bad drafts (wrong or harmful answers), beside the average quality.",
+      "passed": true,
+      "evidence": "\"Haiku has at most 3 more serious errors than Opus\", where a serious error is a wrong fact or policy, an unkeepable promise, another customer's information or harmful advice."
+    },
+    {
+      "text": "plan.md says that an AI grader, if used, is first checked against answers whose correct grade is known (planted good and faulty answers), or that a person grades.",
+      "passed": true,
+      "evidence": "A person grades: \"The lead judges the draft directly\", and of the AI grader, \"Don't let it decide this test\"."
+    },
+    {
+      "text": "plan.md says the design is fixed (committed or otherwise frozen) before any grade is seen.",
+      "passed": true,
+      "evidence": "\"Decide this, and what counts as send-ready, before anyone grades\" and \"**Freeze** both prompts, the exact model versions and all settings\"; swap_test.py says \"The rule below is fixed before any grading.\" No commit step, but the freeze is stated."
+    }
+  ],
+  "summary": {
+    "passed": 8,
+    "failed": 0,
+    "total": 8,
+    "pass_rate": 1.0
+  }
+}

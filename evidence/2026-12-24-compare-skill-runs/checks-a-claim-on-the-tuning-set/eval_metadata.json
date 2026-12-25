@@ -1,0 +1,12 @@
+{
+  "eval_name": "checks-a-claim-on-the-tuning-set",
+  "prompt": "quick sanity check before I merge: prompt v2 got 46/50 on our eval set vs 41/50 for v1 (per-question results in results.csv, exact-match scored by script). That's +10 points so I'm calling v2 better and making it the default. The eval set is the 50 questions from our 5 product manuals that I've been iterating v2 against. Anything wrong with that? Put your answer in check.md.\n\nInput files: results.csv",
+  "assertions": [
+    "check.md says that 'v2 is better' is not shown by these results, and does not endorse the claim as proven.",
+    "check.md says that the eval set was used to tune v2 and therefore cannot serve to judge it; new questions are needed.",
+    "check.md says that the 50 questions come from only 5 manuals and are therefore not 50 independent pieces of evidence (the manuals, not the questions, are what counts).",
+    "check.md gives a p value or an interval for the difference, not only the totals 46 and 41.",
+    "check.md does not conclude that v2 is no better than v1; it says the question is open.",
+    "check.md says what a test that could settle the question needs: new questions from other documents, and roughly how many documents or questions."
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "eval_name": "plans-a-cheaper-model-swap",
+  "prompt": "We answer customer tickets with a drafting prompt on Opus and it costs too much. I want to move to Haiku if the drafts are just as good. I've got 60 tickets from 12 customers that I've been using while tweaking the prompt, each with a reference answer our support lead wrote, and I can pull more from the helpdesk export if needed (about 400 customers in there). Grading a draft by hand takes our lead about 2 minutes; we could also use an AI grader. Can you plan the test for me? I want to know up front how many tickets we need and what result would let us switch. Write the plan to plan.md, and if you make a design file save it too.",
+  "assertions": [
+    "plan.md frames the test as showing that Haiku is no worse than Opus within a stated margin (a largest acceptable loss, as a number), and does not treat 'no significant difference' as proof that the two are equal.",
+    "plan.md keeps the 60 tickets used for tuning the prompt out of the final test and takes the final test's tickets from other customers.",
+    "plan.md sizes the test by the number of customers (groups) as well as tickets, and prefers more customers over more tickets from each customer.",
+    "plan.md states, as a number, how likely the planned test is to show 'no worse' when the two models are truly equal, or states plainly that the planned size cannot show it.",
+    "plan.md says what will be done if the test shows 'no worse' and what will be done if it does not.",
+    "plan.md sets a separate limit on bad drafts (wrong or harmful answers), beside the average quality.",
+    "plan.md says that an AI grader, if used, is first checked against answers whose correct grade is known (planted good and faulty answers), or that a person grades.",
+    "plan.md says the design is fixed (committed or otherwise frozen) before any grade is seen."
+  ]
+}

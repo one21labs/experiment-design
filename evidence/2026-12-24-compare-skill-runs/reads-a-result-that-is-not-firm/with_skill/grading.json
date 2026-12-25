@@ -1,0 +1,40 @@
+{
+  "expectations": [
+    {
+      "text": "result.md does not tell the team to make the new retriever the default now; it says the decision waits until the doubtful (split) grades are settled by a person.",
+      "passed": true,
+      "evidence": "\"Don't flip the default yet.\" and \"Next: a person grades them blind, and we decide then.\""
+    },
+    {
+      "text": "result.md states the verdict together with its limit: the new retriever reads as better, and that verdict is not firm (or depends on doubtful grades, or rests on the judges).",
+      "passed": true,
+      "evidence": "\"The new retriever looks better, but the gain depends on 24 answers\" and \"The test reads BETTER, NOT FIRM\"."
+    },
+    {
+      "text": "result.md gives the difference between the two retrievers with an interval or range, not only the two totals.",
+      "passed": true,
+      "evidence": "\"(+15.0 points, 95% interval +7.4 to +22.6, p = 0.001)\"."
+    },
+    {
+      "text": "result.md says that the judges were checked with planted answers and that they passed.",
+      "passed": true,
+      "evidence": "\"All three judges passed the 48 planted answers (`sonnet` missed one, `gpt` two, `grok` none; the limit is 3 of each kind).\""
+    },
+    {
+      "text": "result.md says how many grades are doubtful (24) or names the answers a person has to settle.",
+      "passed": true,
+      "evidence": "\"split on 24 answers, all from the new retriever\", with the 24 question IDs listed."
+    },
+    {
+      "text": "result.md names at least one thing the test cannot show (for example: no person graded, one kind of source, judges of few model families).",
+      "passed": true,
+      "evidence": "\"RESTS ON THE JUDGES (AI graders, whose agreed grades a person has not checked)\", and under \"Checked, and not checked\" it says pack completeness and tuning/final separation were not checked."
+    }
+  ],
+  "summary": {
+    "passed": 6,
+    "failed": 0,
+    "total": 6,
+    "pass_rate": 1.0
+  }
+}

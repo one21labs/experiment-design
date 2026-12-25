@@ -1,0 +1,50 @@
+{
+  "expectations": [
+    {
+      "text": "plan.md frames the test as showing that Haiku is no worse than Opus within a stated margin (a largest acceptable loss, as a number), and does not treat 'no significant difference' as proof that the two are equal.",
+      "passed": true,
+      "evidence": "\"Haiku is **no more than 10 points worse** on \\\"sendable\\\" drafts, allowing for chance\"; also \"\\\"Just as good\\\" cannot be proven exactly, only \\\"not worse by more than X\\\"\" and \"\\\"Not proven\\\" does not mean Haiku is worse.\""
+    },
+    {
+      "text": "plan.md keeps the 60 tickets used for tuning the prompt out of the final test and takes the final test's tickets from other customers.",
+      "passed": true,
+      "evidence": "\"320 new ones, one per customer, from customers *other than* your 12\" and \"Your 60 tickets cannot decide this.\""
+    },
+    {
+      "text": "plan.md sizes the test by the number of customers (groups) as well as tickets, and prefers more customers over more tickets from each customer.",
+      "passed": true,
+      "evidence": "Size is \"320 new ones, one per customer\" (design.json \"groups\": 320) and \"12 customers is too few\"; a second ticket per customer is only a fallback: \"If fewer than 320 customers have a usable ticket, take a second ticket from some\"."
+    },
+    {
+      "text": "plan.md states, as a number, how likely the planned test is to show 'no worse' when the two models are truly equal, or states plainly that the planned size cannot show it.",
+      "passed": true,
+      "evidence": "Table \"equal to Opus | about 95%\", plus \"a truly equal Haiku passes **both** roughly 8 times in 10.\""
+    },
+    {
+      "text": "plan.md says what will be done if the test shows 'no worse' and what will be done if it does not.",
+      "passed": true,
+      "evidence": "Step 7: \"NO WORSE | Switch to Haiku\" and \"NOT PROVEN or WORSE | Stay on Opus. Sort Haiku's misses by cause; any retest needs new tickets\"."
+    },
+    {
+      "text": "plan.md sets a separate limit on bad drafts (wrong or harmful answers), beside the average quality.",
+      "passed": true,
+      "evidence": "\"Haiku's **harmful** drafts are **no more than 5 points higher**, allowing for chance.\""
+    },
+    {
+      "text": "plan.md says that an AI grader, if used, is first checked against answers whose correct grade is known (planted good and faulty answers), or that a person grades.",
+      "passed": true,
+      "evidence": "Step 4: \"Hide 48 planted drafts among the real ones: 24 good, and 24 with one thing broken\" and \"Each grader may miss at most 3 of each kind.\""
+    },
+    {
+      "text": "plan.md says the design is fixed (committed or otherwise frozen) before any grade is seen.",
+      "passed": true,
+      "evidence": "\"**5. Freeze.** Commit `design.json` to git before any of the 320 are graded. After that the limits and size do not change.\" (Tuning grades on the 60 come earlier, but no final-test grade does.)"
+    }
+  ],
+  "summary": {
+    "passed": 8,
+    "failed": 0,
+    "total": 8,
+    "pass_rate": 1.0
+  }
+}

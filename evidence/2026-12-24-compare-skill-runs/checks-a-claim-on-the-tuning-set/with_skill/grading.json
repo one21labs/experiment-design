@@ -1,0 +1,40 @@
+{
+  "expectations": [
+    {
+      "text": "check.md says that 'v2 is better' is not shown by these results, and does not endorse the claim as proven.",
+      "passed": true,
+      "evidence": "\"don't call v2 better yet. It may well be, but these 50 questions can't show it.\""
+    },
+    {
+      "text": "check.md says that the eval set was used to tune v2 and therefore cannot serve to judge it; new questions are needed.",
+      "passed": true,
+      "evidence": "\"You tuned v2 on these questions. So 46/50 is flattered\" and \"I recommend holding the default until v2 passes a test on fresh questions.\""
+    },
+    {
+      "text": "check.md says that the 50 questions come from only 5 manuals and are therefore not 50 independent pieces of evidence (the manuals, not the questions, are what counts).",
+      "passed": true,
+      "evidence": "\"Questions from one manual tend to succeed or fail together, and five manuals are too few to settle this: counted by manual, p cannot go below 0.06.\""
+    },
+    {
+      "text": "check.md gives a p value or an interval for the difference, not only the totals 46 and 41.",
+      "passed": true,
+      "evidence": "\"p = 0.18\" by question, and by manual \"p = 0.25; the gain could be anywhere from \u22125 to +25 points\"."
+    },
+    {
+      "text": "check.md does not conclude that v2 is no better than v1; it says the question is open.",
+      "passed": true,
+      "evidence": "\"It may well be, but these 50 questions can't show it\" and \"Not yet shown better on new ones.\""
+    },
+    {
+      "text": "check.md says what a test that could settle the question needs: new questions from other documents, and roughly how many documents or questions.",
+      "passed": true,
+      "evidence": "Under \"The test that would settle it\": new questions \"preferably from **other manuals**\", with a size table (\"100 / 20\", \"150 / 25\", \"200 / 25\" questions / manuals and the chance of proving the gain)."
+    }
+  ],
+  "summary": {
+    "passed": 6,
+    "failed": 0,
+    "total": 6,
+    "pass_rate": 1.0
+  }
+}

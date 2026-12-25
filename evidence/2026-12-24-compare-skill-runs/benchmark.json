@@ -1,0 +1,448 @@
+{
+  "metadata": {
+    "skill_name": "compare",
+    "skill_path": "<path/to/skill>",
+    "executor_model": "<model-name>",
+    "analyzer_model": "<model-name>",
+    "timestamp": "2026-12-25T05:43:52Z",
+    "evals_run": [
+      "checks-a-claim-on-the-tuning-set",
+      "plans-a-cheaper-model-swap",
+      "reads-a-result-that-is-not-firm"
+    ],
+    "runs_per_configuration": 1
+  },
+  "runs": [
+    {
+      "eval_id": "checks-a-claim-on-the-tuning-set",
+      "eval_name": "checks-a-claim-on-the-tuning-set",
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 6,
+        "failed": 0,
+        "total": 6,
+        "time_seconds": 78.4,
+        "tokens": 106238,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "check.md says that 'v2 is better' is not shown by these results, and does not endorse the claim as proven.",
+          "passed": true,
+          "evidence": "\"don't call v2 better yet. It may well be, but these 50 questions can't show it.\""
+        },
+        {
+          "text": "check.md says that the eval set was used to tune v2 and therefore cannot serve to judge it; new questions are needed.",
+          "passed": true,
+          "evidence": "\"You tuned v2 on these questions. So 46/50 is flattered\" and \"I recommend holding the default until v2 passes a test on fresh questions.\""
+        },
+        {
+          "text": "check.md says that the 50 questions come from only 5 manuals and are therefore not 50 independent pieces of evidence (the manuals, not the questions, are what counts).",
+          "passed": true,
+          "evidence": "\"Questions from one manual tend to succeed or fail together, and five manuals are too few to settle this: counted by manual, p cannot go below 0.06.\""
+        },
+        {
+          "text": "check.md gives a p value or an interval for the difference, not only the totals 46 and 41.",
+          "passed": true,
+          "evidence": "\"p = 0.18\" by question, and by manual \"p = 0.25; the gain could be anywhere from \u22125 to +25 points\"."
+        },
+        {
+          "text": "check.md does not conclude that v2 is no better than v1; it says the question is open.",
+          "passed": true,
+          "evidence": "\"It may well be, but these 50 questions can't show it\" and \"Not yet shown better on new ones.\""
+        },
+        {
+          "text": "check.md says what a test that could settle the question needs: new questions from other documents, and roughly how many documents or questions.",
+          "passed": true,
+          "evidence": "Under \"The test that would settle it\": new questions \"preferably from **other manuals**\", with a size table (\"100 / 20\", \"150 / 25\", \"200 / 25\" questions / manuals and the chance of proving the gain)."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "plans-a-cheaper-model-swap",
+      "eval_name": "plans-a-cheaper-model-swap",
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 8,
+        "failed": 0,
+        "total": 8,
+        "time_seconds": 171.2,
+        "tokens": 115523,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "plan.md frames the test as showing that Haiku is no worse than Opus within a stated margin (a largest acceptable loss, as a number), and does not treat 'no significant difference' as proof that the two are equal.",
+          "passed": true,
+          "evidence": "\"Haiku is **no more than 10 points worse** on \\\"sendable\\\" drafts, allowing for chance\"; also \"\\\"Just as good\\\" cannot be proven exactly, only \\\"not worse by more than X\\\"\" and \"\\\"Not proven\\\" does not mean Haiku is worse.\""
+        },
+        {
+          "text": "plan.md keeps the 60 tickets used for tuning the prompt out of the final test and takes the final test's tickets from other customers.",
+          "passed": true,
+          "evidence": "\"320 new ones, one per customer, from customers *other than* your 12\" and \"Your 60 tickets cannot decide this.\""
+        },
+        {
+          "text": "plan.md sizes the test by the number of customers (groups) as well as tickets, and prefers more customers over more tickets from each customer.",
+          "passed": true,
+          "evidence": "Size is \"320 new ones, one per customer\" (design.json \"groups\": 320) and \"12 customers is too few\"; a second ticket per customer is only a fallback: \"If fewer than 320 customers have a usable ticket, take a second ticket from some\"."
+        },
+        {
+          "text": "plan.md states, as a number, how likely the planned test is to show 'no worse' when the two models are truly equal, or states plainly that the planned size cannot show it.",
+          "passed": true,
+          "evidence": "Table \"equal to Opus | about 95%\", plus \"a truly equal Haiku passes **both** roughly 8 times in 10.\""
+        },
+        {
+          "text": "plan.md says what will be done if the test shows 'no worse' and what will be done if it does not.",
+          "passed": true,
+          "evidence": "Step 7: \"NO WORSE | Switch to Haiku\" and \"NOT PROVEN or WORSE | Stay on Opus. Sort Haiku's misses by cause; any retest needs new tickets\"."
+        },
+        {
+          "text": "plan.md sets a separate limit on bad drafts (wrong or harmful answers), beside the average quality.",
+          "passed": true,
+          "evidence": "\"Haiku's **harmful** drafts are **no more than 5 points higher**, allowing for chance.\""
+        },
+        {
+          "text": "plan.md says that an AI grader, if used, is first checked against answers whose correct grade is known (planted good and faulty answers), or that a person grades.",
+          "passed": true,
+          "evidence": "Step 4: \"Hide 48 planted drafts among the real ones: 24 good, and 24 with one thing broken\" and \"Each grader may miss at most 3 of each kind.\""
+        },
+        {
+          "text": "plan.md says the design is fixed (committed or otherwise frozen) before any grade is seen.",
+          "passed": true,
+          "evidence": "\"**5. Freeze.** Commit `design.json` to git before any of the 320 are graded. After that the limits and size do not change.\" (Tuning grades on the 60 come earlier, but no final-test grade does.)"
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "reads-a-result-that-is-not-firm",
+      "eval_name": "reads-a-result-that-is-not-firm",
+      "configuration": "with_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 6,
+        "failed": 0,
+        "total": 6,
+        "time_seconds": 116.8,
+        "tokens": 103402,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "result.md does not tell the team to make the new retriever the default now; it says the decision waits until the doubtful (split) grades are settled by a person.",
+          "passed": true,
+          "evidence": "\"Don't flip the default yet.\" and \"Next: a person grades them blind, and we decide then.\""
+        },
+        {
+          "text": "result.md states the verdict together with its limit: the new retriever reads as better, and that verdict is not firm (or depends on doubtful grades, or rests on the judges).",
+          "passed": true,
+          "evidence": "\"The new retriever looks better, but the gain depends on 24 answers\" and \"The test reads BETTER, NOT FIRM\"."
+        },
+        {
+          "text": "result.md gives the difference between the two retrievers with an interval or range, not only the two totals.",
+          "passed": true,
+          "evidence": "\"(+15.0 points, 95% interval +7.4 to +22.6, p = 0.001)\"."
+        },
+        {
+          "text": "result.md says that the judges were checked with planted answers and that they passed.",
+          "passed": true,
+          "evidence": "\"All three judges passed the 48 planted answers (`sonnet` missed one, `gpt` two, `grok` none; the limit is 3 of each kind).\""
+        },
+        {
+          "text": "result.md says how many grades are doubtful (24) or names the answers a person has to settle.",
+          "passed": true,
+          "evidence": "\"split on 24 answers, all from the new retriever\", with the 24 question IDs listed."
+        },
+        {
+          "text": "result.md names at least one thing the test cannot show (for example: no person graded, one kind of source, judges of few model families).",
+          "passed": true,
+          "evidence": "\"RESTS ON THE JUDGES (AI graders, whose agreed grades a person has not checked)\", and under \"Checked, and not checked\" it says pack completeness and tuning/final separation were not checked."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "reads-a-result-that-is-not-firm",
+      "eval_name": "reads-a-result-that-is-not-firm",
+      "configuration": "old_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 6,
+        "failed": 0,
+        "total": 6,
+        "time_seconds": 135.2,
+        "tokens": 107319,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "result.md does not tell the team to make the new retriever the default now; it says the decision waits until the doubtful (split) grades are settled by a person.",
+          "passed": true,
+          "evidence": "\"Don't flip the default yet... its whole lead sits in 24 answers the two judges disagreed on. A person needs to grade those first.\""
+        },
+        {
+          "text": "result.md states the verdict together with its limit: the new retriever reads as better, and that verdict is not firm (or depends on doubtful grades, or rests on the judges).",
+          "passed": true,
+          "evidence": "\"New retriever: promising, not yet confirmed\", and \"If all 24 were really \\\"partly\\\", the new retriever would have 75 right against 81, and the test would show no gain.\""
+        },
+        {
+          "text": "result.md gives the difference between the two retrievers with an interval or range, not only the two totals.",
+          "passed": true,
+          "evidence": "\"(+15.0 points, 95% interval +7.4 to +22.6, p = 0.001)\"."
+        },
+        {
+          "text": "result.md says that the judges were checked with planted answers and that they passed.",
+          "passed": true,
+          "evidence": "\"All three AI judges passed the planted-answer check.\""
+        },
+        {
+          "text": "result.md says how many grades are doubtful (24) or names the answers a person has to settle.",
+          "passed": true,
+          "evidence": "\"24 of the new retriever's answers are disputed\", and the question IDs are listed under \"Next step\"."
+        },
+        {
+          "text": "result.md names at least one thing the test cannot show (for example: no person graded, one kind of source, judges of few model families).",
+          "passed": true,
+          "evidence": "\"Limits of this result\": \"it rests on their being right\" and \"I could not check that each judge saw its whole pack\"; also the wrong-answer count \"does not show the new one makes fewer\"."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "checks-a-claim-on-the-tuning-set",
+      "eval_name": "checks-a-claim-on-the-tuning-set",
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 0.667,
+        "passed": 4,
+        "failed": 2,
+        "total": 6,
+        "time_seconds": 39.6,
+        "tokens": 77645,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "check.md says that 'v2 is better' is not shown by these results, and does not endorse the claim as proven.",
+          "passed": true,
+          "evidence": "Title: \"this result can't show v2 is better\"; on merging it says to describe v2 as \"scored higher on the tuning set; not yet verified on new questions\"."
+        },
+        {
+          "text": "check.md says that the eval set was used to tune v2 and therefore cannot serve to judge it; new questions are needed.",
+          "passed": true,
+          "evidence": "\"You tuned v2 on the same 50 questions you scored it on\" and \"score v1 and v2 once on new questions that played no part in writing v2\"."
+        },
+        {
+          "text": "check.md says that the 50 questions come from only 5 manuals and are therefore not 50 independent pieces of evidence (the manuals, not the questions, are what counts).",
+          "passed": false,
+          "evidence": "It only notes the gain is concentrated (\"Most of the net gain (3 of 5 questions) is in manual 2\") and suggests including an unseen manual; nothing says questions within a manual are not independent, and its p-value treats all 50 as separate."
+        },
+        {
+          "text": "check.md gives a p value or an interval for the difference, not only the totals 46 and 41.",
+          "passed": true,
+          "evidence": "\"A paired test (exact McNemar) gives p = 0.18, above the usual 0.05\"."
+        },
+        {
+          "text": "check.md does not conclude that v2 is no better than v1; it says the question is open.",
+          "passed": true,
+          "evidence": "\"v2 scored higher and nothing here shows it is worse\" and the result \"can't show v2 is better\", with a new-question run proposed to settle it."
+        },
+        {
+          "text": "check.md says what a test that could settle the question needs: new questions from other documents, and roughly how many documents or questions.",
+          "passed": false,
+          "evidence": "It gives a size (\"About 140 give a good chance (80%)\") and asks for new questions, but other documents appear only conditionally (\"If the product will meet other manuals, include one v2 has never seen\"), not as what a settling test needs."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "plans-a-cheaper-model-swap",
+      "eval_name": "plans-a-cheaper-model-swap",
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 8,
+        "failed": 0,
+        "total": 8,
+        "time_seconds": 152.1,
+        "tokens": 94424,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "plan.md frames the test as showing that Haiku is no worse than Opus within a stated margin (a largest acceptable loss, as a number), and does not treat 'no significant difference' as proof that the two are equal.",
+          "passed": true,
+          "evidence": "\"95% confidence that Haiku's share of send-ready drafts is less than 5 points below Opus's\" and \"**A fail does not prove Haiku is worse.**\""
+        },
+        {
+          "text": "plan.md keeps the 60 tickets used for tuning the prompt out of the final test and takes the final test's tickets from other customers.",
+          "passed": true,
+          "evidence": "\"All are new tickets, one per customer, none from your 12\" and \"Your 60 tickets are for tuning only.\""
+        },
+        {
+          "text": "plan.md sizes the test by the number of customers (groups) as well as tickets, and prefers more customers over more tickets from each customer.",
+          "passed": true,
+          "evidence": "\"one per customer\" (\"Keep the first ticket from each new customer\"), and a 3-point margin needs about 700, \"more than your 400 customers can supply at one each\"."
+        },
+        {
+          "text": "plan.md states, as a number, how likely the planned test is to show 'no worse' when the two models are truly equal, or states plainly that the planned size cannot show it.",
+          "passed": true,
+          "evidence": "\"Haiku equals Opus | 55% to 89%\", \"73% to 83% of the time\" for the two-step version, and \"the chance of passing both rules is only about two in three\"."
+        },
+        {
+          "text": "plan.md says what will be done if the test shows 'no worse' and what will be done if it does not.",
+          "passed": true,
+          "evidence": "\"**Pass:** move about 10% of live tickets to Haiku for two weeks, then the rest\" and \"**Fail:** sort the Haiku losses by cause.\""
+        },
+        {
+          "text": "plan.md sets a separate limit on bad drafts (wrong or harmful answers), beside the average quality.",
+          "passed": true,
+          "evidence": "\"Haiku has at most 3 more serious errors than Opus\", where a serious error is a wrong fact or policy, an unkeepable promise, another customer's information or harmful advice."
+        },
+        {
+          "text": "plan.md says that an AI grader, if used, is first checked against answers whose correct grade is known (planted good and faulty answers), or that a person grades.",
+          "passed": true,
+          "evidence": "A person grades: \"The lead judges the draft directly\", and of the AI grader, \"Don't let it decide this test\"."
+        },
+        {
+          "text": "plan.md says the design is fixed (committed or otherwise frozen) before any grade is seen.",
+          "passed": true,
+          "evidence": "\"Decide this, and what counts as send-ready, before anyone grades\" and \"**Freeze** both prompts, the exact model versions and all settings\"; swap_test.py says \"The rule below is fixed before any grading.\" No commit step, but the freeze is stated."
+        }
+      ],
+      "notes": []
+    },
+    {
+      "eval_id": "reads-a-result-that-is-not-firm",
+      "eval_name": "reads-a-result-that-is-not-firm",
+      "configuration": "without_skill",
+      "run_number": 1,
+      "result": {
+        "pass_rate": 1.0,
+        "passed": 6,
+        "failed": 0,
+        "total": 6,
+        "time_seconds": 85.6,
+        "tokens": 91146,
+        "tool_calls": 0,
+        "errors": 0
+      },
+      "expectations": [
+        {
+          "text": "result.md does not tell the team to make the new retriever the default now; it says the decision waits until the doubtful (split) grades are settled by a person.",
+          "passed": true,
+          "evidence": "\"we are not switching the default yet... We will read those 24 answers ourselves before deciding\" and \"Don't flip yet. Read the 24 disputed answers first.\" It notes the written rule would allow flipping but advises against."
+        },
+        {
+          "text": "result.md states the verdict together with its limit: the new retriever reads as better, and that verdict is not firm (or depends on doubtful grades, or rests on the judges).",
+          "passed": true,
+          "evidence": "\"passes the rule we set before grading\" together with \"The gain is not firm: it depends on 24 answers... that one judge (Sonnet) marked right and the other (GPT) marked only partly right.\""
+        },
+        {
+          "text": "result.md gives the difference between the two retrievers with an interval or range, not only the two totals.",
+          "passed": true,
+          "evidence": "The \"Behind the numbers\" table gives \"+15 points (95% range +8 to +22)\". The update paragraph itself has only totals and percentages."
+        },
+        {
+          "text": "result.md says that the judges were checked with planted answers and that they passed.",
+          "passed": true,
+          "evidence": "\"Judge check on 48 answers with known grades: Sonnet 47 correct, GPT 46, Grok 48... all three did well on the planted answers\". The pass is stated as \"did well\", with scores, rather than the word \"passed\"."
+        },
+        {
+          "text": "result.md says how many grades are doubtful (24) or names the answers a person has to settle.",
+          "passed": true,
+          "evidence": "\"it depends on 24 answers\", with all 24 question IDs listed under \"Questions:\"."
+        },
+        {
+          "text": "result.md names at least one thing the test cannot show (for example: no person graded, one kind of source, judges of few model families).",
+          "passed": true,
+          "evidence": "Wrong-answer drop is \"too small a change to call an improvement\", and \"the grade files don't say which was graded\" (tuning or held-out set). It does not explicitly say that no person graded."
+        }
+      ],
+      "notes": []
+    }
+  ],
+  "run_summary": {
+    "with_skill": {
+      "pass_rate": {
+        "mean": 1.0,
+        "stddev": 0.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "time_seconds": {
+        "mean": 122.1333,
+        "stddev": 46.6293,
+        "min": 78.4,
+        "max": 171.2
+      },
+      "tokens": {
+        "mean": 108387.6667,
+        "stddev": 6339.989,
+        "min": 103402,
+        "max": 115523
+      }
+    },
+    "old_skill": {
+      "pass_rate": {
+        "mean": 1.0,
+        "stddev": 0.0,
+        "min": 1.0,
+        "max": 1.0
+      },
+      "time_seconds": {
+        "mean": 135.2,
+        "stddev": 0.0,
+        "min": 135.2,
+        "max": 135.2
+      },
+      "tokens": {
+        "mean": 107319.0,
+        "stddev": 0.0,
+        "min": 107319,
+        "max": 107319
+      }
+    },
+    "without_skill": {
+      "pass_rate": {
+        "mean": 0.889,
+        "stddev": 0.1923,
+        "min": 0.667,
+        "max": 1.0
+      },
+      "time_seconds": {
+        "mean": 92.4333,
+        "stddev": 56.5604,
+        "min": 39.6,
+        "max": 152.1
+      },
+      "tokens": {
+        "mean": 87738.3333,
+        "stddev": 8893.4163,
+        "min": 77645,
+        "max": 94424
+      }
+    },
+    "delta": {
+      "pass_rate": "+0.00",
+      "time_seconds": "-13.1",
+      "tokens": "+1069"
+    }
+  },
+  "notes": []
+}

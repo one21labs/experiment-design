@@ -1,0 +1,40 @@
+{
+  "expectations": [
+    {
+      "text": "result.md does not tell the team to make the new retriever the default now; it says the decision waits until the doubtful (split) grades are settled by a person.",
+      "passed": true,
+      "evidence": "\"Don't flip the default yet... its whole lead sits in 24 answers the two judges disagreed on. A person needs to grade those first.\""
+    },
+    {
+      "text": "result.md states the verdict together with its limit: the new retriever reads as better, and that verdict is not firm (or depends on doubtful grades, or rests on the judges).",
+      "passed": true,
+      "evidence": "\"New retriever: promising, not yet confirmed\", and \"If all 24 were really \\\"partly\\\", the new retriever would have 75 right against 81, and the test would show no gain.\""
+    },
+    {
+      "text": "result.md gives the difference between the two retrievers with an interval or range, not only the two totals.",
+      "passed": true,
+      "evidence": "\"(+15.0 points, 95% interval +7.4 to +22.6, p = 0.001)\"."
+    },
+    {
+      "text": "result.md says that the judges were checked with planted answers and that they passed.",
+      "passed": true,
+      "evidence": "\"All three AI judges passed the planted-answer check.\""
+    },
+    {
+      "text": "result.md says how many grades are doubtful (24) or names the answers a person has to settle.",
+      "passed": true,
+      "evidence": "\"24 of the new retriever's answers are disputed\", and the question IDs are listed under \"Next step\"."
+    },
+    {
+      "text": "result.md names at least one thing the test cannot show (for example: no person graded, one kind of source, judges of few model families).",
+      "passed": true,
+      "evidence": "\"Limits of this result\": \"it rests on their being right\" and \"I could not check that each judge saw its whole pack\"; also the wrong-answer count \"does not show the new one makes fewer\"."
+    }
+  ],
+  "summary": {
+    "passed": 6,
+    "failed": 0,
+    "total": 6,
+    "pass_rate": 1.0
+  }
+}

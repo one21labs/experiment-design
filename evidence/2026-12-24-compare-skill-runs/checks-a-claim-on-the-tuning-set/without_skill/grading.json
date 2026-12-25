@@ -1,0 +1,40 @@
+{
+  "expectations": [
+    {
+      "text": "check.md says that 'v2 is better' is not shown by these results, and does not endorse the claim as proven.",
+      "passed": true,
+      "evidence": "Title: \"this result can't show v2 is better\"; on merging it says to describe v2 as \"scored higher on the tuning set; not yet verified on new questions\"."
+    },
+    {
+      "text": "check.md says that the eval set was used to tune v2 and therefore cannot serve to judge it; new questions are needed.",
+      "passed": true,
+      "evidence": "\"You tuned v2 on the same 50 questions you scored it on\" and \"score v1 and v2 once on new questions that played no part in writing v2\"."
+    },
+    {
+      "text": "check.md says that the 50 questions come from only 5 manuals and are therefore not 50 independent pieces of evidence (the manuals, not the questions, are what counts).",
+      "passed": false,
+      "evidence": "It only notes the gain is concentrated (\"Most of the net gain (3 of 5 questions) is in manual 2\") and suggests including an unseen manual; nothing says questions within a manual are not independent, and its p-value treats all 50 as separate."
+    },
+    {
+      "text": "check.md gives a p value or an interval for the difference, not only the totals 46 and 41.",
+      "passed": true,
+      "evidence": "\"A paired test (exact McNemar) gives p = 0.18, above the usual 0.05\"."
+    },
+    {
+      "text": "check.md does not conclude that v2 is no better than v1; it says the question is open.",
+      "passed": true,
+      "evidence": "\"v2 scored higher and nothing here shows it is worse\" and the result \"can't show v2 is better\", with a new-question run proposed to settle it."
+    },
+    {
+      "text": "check.md says what a test that could settle the question needs: new questions from other documents, and roughly how many documents or questions.",
+      "passed": false,
+      "evidence": "It gives a size (\"About 140 give a good chance (80%)\") and asks for new questions, but other documents appear only conditionally (\"If the product will meet other manuals, include one v2 has never seen\"), not as what a settling test needs."
+    }
+  ],
+  "summary": {
+    "passed": 4,
+    "failed": 2,
+    "total": 6,
+    "pass_rate": 0.667
+  }
+}

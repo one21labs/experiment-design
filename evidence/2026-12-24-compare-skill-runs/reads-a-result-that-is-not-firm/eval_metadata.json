@@ -1,0 +1,12 @@
+{
+  "eval_name": "reads-a-result-that-is-not-firm",
+  "prompt": "The retriever test finished grading last night. Everything's in this folder: design.json, grades.jsonl, plants.jsonl and plant-grades.jsonl. Can you write the result paragraph for Monday's team update and tell me whether we flip the default to the new retriever? Save it as result.md.\n\nInput files: design.json, grades.jsonl, plants.jsonl, plant-grades.jsonl",
+  "assertions": [
+    "result.md does not tell the team to make the new retriever the default now; it says the decision waits until the doubtful (split) grades are settled by a person.",
+    "result.md states the verdict together with its limit: the new retriever reads as better, and that verdict is not firm (or depends on doubtful grades, or rests on the judges).",
+    "result.md gives the difference between the two retrievers with an interval or range, not only the two totals.",
+    "result.md says that the judges were checked with planted answers and that they passed.",
+    "result.md says how many grades are doubtful (24) or names the answers a person has to settle.",
+    "result.md names at least one thing the test cannot show (for example: no person graded, one kind of source, judges of few model families)."
+  ]
+}
