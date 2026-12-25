@@ -159,7 +159,7 @@ def lockdown_gaps(arms, environ=os.environ):
     """Why the arms may not be isolated from the caller's own setup; [] when they match the
     SKILL.md recipe. A credentials-only CLAUDE_CONFIG_DIR alone is not enough: the CLI syncs
     account plugins and skills into it on first use, so each arm also needs LOCKDOWN_FLAGS.
-    Checks the recipe, not the outcome — a warning, never a refusal (one21labs/skill-measure#1)."""
+    Checks the recipe, not the outcome — a warning, never a refusal (one21labs/experiment-design#1)."""
     gaps = []
     for arm in arms:
         missing = [f for f in LOCKDOWN_FLAGS if f not in arm["cmd"]]

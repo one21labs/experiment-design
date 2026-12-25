@@ -24,12 +24,12 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-# The harness lib: $SKILL_MEASURE_ROOT (a checkout of one21labs/skill-measure) or, run from the
+# The harness lib: $SKILL_MEASURE_ROOT (a checkout of one21labs/experiment-design) or, run from the
 # installed plugin, $CLAUDE_PLUGIN_ROOT. Neither set = exit naming the remedy, never a bare ImportError.
 _ROOT = os.environ.get("SKILL_MEASURE_ROOT") or os.environ.get("CLAUDE_PLUGIN_ROOT")
 if not _ROOT or not (Path(_ROOT) / "scripts" / "lib").is_dir():
-    sys.exit("harness not found: git clone https://github.com/one21labs/skill-measure "
-             "&& export SKILL_MEASURE_ROOT=$PWD/skill-measure")
+    sys.exit("harness not found: git clone https://github.com/one21labs/experiment-design "
+             "&& export SKILL_MEASURE_ROOT=$PWD/experiment-design")
 sys.path.insert(0, str(Path(_ROOT) / "scripts" / "lib"))
 from cost_gate import (DEFAULT_FAILED_CALL_CHARGE_USD, admit, call_charge_usd, cell_spend,  # noqa: E402
                        gate, spent_so_far)

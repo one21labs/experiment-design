@@ -26,7 +26,7 @@ the pre-registered notional estimate — the >2x stop-rule of record — NEVER t
 Encoding the estimate band's top as the ceiling forces a mid-run revision the moment a pilot
 projects above it; the stop rule and the mechanical gate must be the same number.
 
-**Accepted overshoot (one21labs/skill-measure#1):** the grid's pre-launch backstop
+**Accepted overshoot (one21labs/experiment-design#1):** the grid's pre-launch backstop
 (`cost_gate.admit`) reserves each call's per-arm estimate, so the cap holds only as well as the
 estimates do. In-flight calls can end above the cap by at most `workers x (actual - estimate)`.
 That bound is accepted rather than padded away; a pilot whose measured cost runs well above the

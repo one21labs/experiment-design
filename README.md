@@ -1,15 +1,15 @@
 # experiment-design
 
 Design and read experiments: is one version better than another (`/compare`), and is a skill worth its context cost (`/bench`)? Built for Claude Code.
-The plugin was called `skill-measure` until December 2026; the GitHub repository keeps that name.
+The plugin and its GitHub repository were called `skill-measure` until December 2026; links to the old address still lead here.
 
 ```
-/plugin marketplace add one21labs/skill-measure
+/plugin marketplace add one21labs/experiment-design
 /plugin install experiment-design@experiment-design
 ```
 
 **Claude desktop app:** open Customize, select Plugins, select Add, select Add marketplace, enter
-`one21labs/skill-measure`, then install the plugin. In the Code tab the two commands above also
+`one21labs/experiment-design`, then install the plugin. In the Code tab the two commands above also
 work typed into a session.
 
 ## Two skills
