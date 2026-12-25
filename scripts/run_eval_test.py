@@ -326,7 +326,11 @@ class UnsupportedMachine(unittest.TestCase):
     none) are refused by name; before this each query just timed out."""
 
     def test_refusals_and_the_supported_case(self):
-        self.assertIn("macOS, Linux or WSL", run_eval.unsupported_here("nt", lambda p: "/x"))
+        on_windows = run_eval.unsupported_here("nt", lambda p: "/x")
+        self.assertIn("macOS, Linux or WSL", on_windows)
+        # the refusal names what does work on Windows, so the reader is not left at a dead end
+        self.assertIn("claude plugin eval", on_windows)
+        self.assertIn("inside WSL", on_windows)
         self.assertIn("not on PATH", run_eval.unsupported_here("posix", lambda p: None))
         self.assertIsNone(run_eval.unsupported_here("posix", lambda p: "/usr/bin/claude"))
 
