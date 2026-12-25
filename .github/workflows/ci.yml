@@ -57,7 +57,8 @@ jobs:
         # (os.path.isabs) and the code must give the same refusals under both.
         python: ["3.12", "3.14"]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15  # a hung child process must not hold the job for the 6-hour default
+    # No time limit on the job: one here was seen to count the wait for a machine, and a slow
+    # macOS queue then read as a failure. The limit is on the test step, below.
     defaults:
       run:
         shell: bash
@@ -67,6 +68,7 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - name: "harness tests on ${{ matrix.os }}, Python ${{ matrix.python }}"
+        timeout-minutes: 20  # counts only once the step runs; each file also has its own limit
         run: |
           set -e
           python scripts/lib/check_reachability.py scripts scripts/lib
