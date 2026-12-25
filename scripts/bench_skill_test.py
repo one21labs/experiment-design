@@ -218,6 +218,58 @@ class TestBenchSkill(unittest.TestCase):
             finally:
                 os.chdir(cwd)
 
+    def test_backslash_relative_paths_are_refused_where_a_backslash_separates(self):
+        # On Windows a backslash separates directories, so `.\arm.cmd`, `tools\arm.exe` and
+        # `skills\x` resolve only from the caller's directory, like their slash forms. Unrefused,
+        # a backslash argv[0] failed every generation after the spend approval (NO-DATA) and a
+        # backslash skill path ran the arm without the skill (with=0, 0 errors). On Linux and
+        # macOS a backslash is an ordinary filename character: `.\arm.cmd` is a bare program name
+        # that resolves through PATH and `skills\x` is a plain option value, so nothing changes.
+        import json, subprocess
+        windows = os.sep == "\\"
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as d:
+            for name in ("tools", "skills", "sonnet"):
+                os.makedirs(os.path.join(d, name))
+            # the same three names on every system: on Windows they are arm.cmd here and files
+            # inside tools and skills; elsewhere they are files whose names hold a backslash
+            for name in (".\\arm.cmd", "tools\\arm.exe", "skills\\x"):
+                open(os.path.join(d, name), "w").close()
+            ev = os.path.join(d, "evals.json")
+            with open(ev, "w") as f:
+                json.dump(EVALS, f)
+            os.chdir(d)
+            try:
+                for argv in ([".\\arm.cmd"], ["tools\\arm.exe"],
+                             ["claude", "--add", "skills\\x"], ["claude", "--add=skills\\x"]):
+                    with self.subTest(argv=argv):
+                        self.assertTrue(os.path.exists(argv[-1].split("=")[-1]))
+                        self.assertEqual(bs.relative_path_args(argv),
+                                         [argv[-1]] if windows else [])
+                # absolute paths written with this system's separator, and a plain option value
+                # that names something here, are never refused
+                self.assertEqual(bs.relative_path_args([os.path.abspath(".\\arm.cmd")]), [])
+                self.assertEqual(bs.relative_path_args(
+                    ["claude", "--add", os.path.abspath("skills\\x")]), [])
+                self.assertEqual(bs.relative_path_args(["C:\\tools\\arm.exe"]), [])
+                self.assertEqual(bs.relative_path_args(["claude", "-p", "--model", "sonnet"]), [])
+            finally:
+                os.chdir(cwd)
+            r = subprocess.run([sys.executable, os.path.join(HERE, "bench_skill.py"),
+                                "--evals", ev, "--with-cmd", json.dumps([".\\arm.cmd"]),
+                                "--without-cmd", json.dumps([sys.executable])],
+                               capture_output=True, text=True, cwd=d)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("arm.cmd", r.stderr)            # names the argument
+        self.assertNotIn("[cost]", r.stderr)          # refused before the spend estimate
+        if windows:  # what is wrong, why, and what to do
+            self.assertIn("relative paths", r.stderr)
+            self.assertIn("empty temp dir", r.stderr)
+            self.assertIn("make them absolute", r.stderr)
+        else:        # a bare program name here: the PATH refusal, as before
+            self.assertNotIn("make them absolute", r.stderr)
+            self.assertIn("not installed, not executable, or not on PATH", r.stderr)
+
 
 class TestScriptChecks(unittest.TestCase):
     """Per-expectation script checks (lib/script_check.py) mixed with judged expectations."""
@@ -269,6 +321,9 @@ class TestScriptChecks(unittest.TestCase):
     def test_cli_refuses_a_bad_check_before_any_spend(self):
         import json, subprocess
         cases = ((["./check.sh"], "relative paths"), ("check.sh", "argv list"), ([], "argv list"))
+        # A harmless arm that is an absolute path on every system, so the run gets past the arm
+        # path check and reaches the check validation. `/bin/true` is not absolute on Windows.
+        arm = json.dumps([sys.executable])
         for check, msg in cases:
             with tempfile.TemporaryDirectory() as d:
                 open(os.path.join(d, "check.sh"), "w").close()
@@ -277,11 +332,12 @@ class TestScriptChecks(unittest.TestCase):
                     json.dump([{"id": "t1", "task": "x",
                                 "expectations": [{"text": "a", "check": check}]}], f)
                 r = subprocess.run([sys.executable, os.path.join(HERE, "bench_skill.py"),
-                                    "--evals", ev, "--with-cmd", '["/bin/true"]',
-                                    "--without-cmd", '["/bin/true"]'],
+                                    "--evals", ev, "--with-cmd", arm, "--without-cmd", arm],
                                    capture_output=True, text=True, cwd=d)
             self.assertNotEqual(r.returncode, 0, check)
             self.assertIn(msg, r.stderr, check)
+            self.assertIn("eval t1: ", r.stderr, check)  # refused by the check, not by the arm
+            self.assertNotIn("[cost]", r.stderr, check)  # and before the spend estimate
 
 
 class TestEvalFileShapes(unittest.TestCase):

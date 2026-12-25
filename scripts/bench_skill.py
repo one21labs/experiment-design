@@ -59,23 +59,31 @@ def grade_all(gen_rows, evals_by_id, judge, run_check=run_check):
 
 PATH_FLAG = re.compile(r"(dir|file|path|settings|config)$")
 FILE_EXT = re.compile(r"\.[A-Za-z]\w*$")  # cfg.json, notes.md; not a version like 4.5
+# What separates directories on this system: "/" alone on Linux and macOS, where a backslash is
+# an ordinary filename character; "\" and "/" on Windows (`.\arm.cmd`, `tools\arm.exe`).
+PATH_SEPS = tuple(s for s in (os.sep, os.altsep) if s)
+
+
+def has_sep(s):
+    return any(sep in s for sep in PATH_SEPS)
 
 
 def relative_path_args(argv):
     """The args of an arm argv that only resolve from the caller's cwd. Arms run from an empty
     temp dir (NativeSubstrate), where these silently miss (the skill not loaded) or fail to
-    launch. argv[0] resolves through PATH, so only a slash makes it cwd-relative. A later arg,
-    or the value of `--flag=value`, counts when it exists here and looks like a path: it has a
-    slash, starts with `.`, ends in a file extension (`-c cfg.json`), or follows a flag named like
-    a path (`--plugin-dir myplug`); a plain option value such as `--model sonnet` never does."""
+    launch. argv[0] resolves through PATH, so only a path separator (PATH_SEPS) makes it
+    cwd-relative. A later arg, or the value of `--flag=value`, counts when it exists here and
+    looks like a path: it has a separator, starts with `.`, ends in a file extension
+    (`-c cfg.json`), or follows a flag named like a path (`--plugin-dir myplug`); a plain option
+    value such as `--model sonnet` never does."""
     out = []
     for i, a in enumerate(argv):
         if i == 0:
-            if "/" in a and not os.path.isabs(a):
+            if has_sep(a) and not os.path.isabs(a):
                 out.append(a)
             continue
         flag, val = (a.split("=", 1) if a.startswith("-") and "=" in a else (argv[i - 1], a))
-        pathlike = ("/" in val or val.startswith(".") or FILE_EXT.search(val)
+        pathlike = (has_sep(val) or val.startswith(".") or FILE_EXT.search(val)
                     or PATH_FLAG.search(flag.lstrip("-")))
         if val and not os.path.isabs(val) and os.path.exists(val) and pathlike:
             out.append(a)
