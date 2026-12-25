@@ -706,6 +706,10 @@ class SafeguardsAtTheCommandLine(unittest.TestCase):
             r = run("read", d, g, "--look", 1, "--plants", plants, marks)
             self.assertEqual(r.returncode, 1, r.stderr)
             self.assertIn("BETTER, NOT FIRM", r.stdout)
+            # found by the skill's own test runs (24 Dec 2026): the list was cut at 12, and nothing said on which side the doubt lay
+            self.assertIn("36 on B, 0 on A", r.stdout)
+            for item in ("q0 B", "q13 B", "q35 B"):
+                self.assertIn(item, r.stdout)
 
 
 if __name__ == "__main__":

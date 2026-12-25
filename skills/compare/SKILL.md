@@ -70,7 +70,8 @@ of day could matter, let the versions take turns instead of running one after th
 - One layout for all versions, neutral ids, shuffled. Strip whatever tells versions apart: notes, warnings, names.
 - **Test the judge with planted answers in the same packs**: 24 real good ones and 24 with one thing changed (number, unit,
   at least/at most, a dropped condition, the neighbouring row). Give a changed one whose right grade is a bad grade the truth
-  `bad`: a judge who calls wrong answers "partly" hides a rise in bad answers. `C judges` passes a judge with at most 3
+  `bad`: a judge who calls wrong answers "partly" hides a rise in bad answers. `C judges design.json plants.jsonl
+  plant-grades.jsonl` passes a judge with at most 3
   misses of each kind. Let someone outside the judges' model family check the good plants first: answers one family agreed on can be
   arguable, and then a strict judge fails for being right. If one fails, repair the instructions; do not draw judges until one passes. The bar is
   coarse: a judge who misses 1 in 10 still passes in 6 of 10 tries. When grading in batches, put a share of the plants in each.
@@ -87,8 +88,9 @@ of day could matter, let the versions take turns instead of running one after th
 
 - `C read design.json grades.jsonl --look N --plants plants.jsonl plant-grades.jsonl` gives BETTER, WORSE, NO WORSE or
   NOT PROVEN, and where it applies a limit after it: NOT FIRM (doubtful grades could change it) or RESTS ON THE JUDGES (more
-  undisputed grades would need checking than a person will). Report its words whole, the limit included: the first report
-  made with this tool dropped the limit, and a reader took a judge-dependent result for a settled one.
+  undisputed grades would need checking than a person will). NOT FIRM comes first; the lines below it can add that the
+  verdict also rests on the judges, and then the report says both. Report its words whole, the limit included: the first
+  report made with this tool dropped the limit, and a reader took a judge-dependent result for a settled one.
 - BETTER means more than nothing. Whether the gain reaches the smallest one worth having is read from the lower end of the
   interval: say which of the two the test showed.
 - A design that is not frozen or judges that were not checked get no result. `--trial` shows the numbers marked TRIAL ONLY,
@@ -108,3 +110,14 @@ of day could matter, let the versions take turns instead of running one after th
   The largest cause is the next thing to work on, on the tuning items.
 - Say what the test cannot show: one kind of source, items written by a model, judges of one family.
 - File the design, the grades and one line of result where the next person looks before testing again.
+
+## When someone brings a result that already exists
+
+"B got 46 of 50, A got 41, so B is better" has no design to read. Ask four things, in this order, and answer from the
+per-item results, not the totals:
+- Were these the items B was tuned or chosen on? Then the score says B fits them, whatever the numbers.
+- How many items changed, each way? 7 gained and 2 lost is the result; +10 points hides the 2.
+- How many groups (documents, customers) do the items come from? Five manuals are five chances, not fifty.
+- What would settle it: the version frozen, new items from other groups where there are any, and a size from `C plan`.
+Say "not shown", not "no difference", and say what may be done meanwhile (a change that is cheap to take back can go in,
+as long as nobody calls it verified).

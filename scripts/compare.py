@@ -687,8 +687,12 @@ def show_read(d, r):
             print(f"  {x['doubtful']} doubtful grades" + (f"; the verdict is the same with all of them for either side and in {MIXES} random mixes, so "
                                                          "nobody needs to settle them." if x["doubtful"] else "."))
         else:
-            print(f"  {x['doubtful']} doubtful grades could change the verdict. Have a person settle them, blind, a few at a time; add each as a line "
-                  f"with judge \"person\" and read again. {'The first 12' if x['doubtful'] > 12 else 'They are'}: {x['ask_a_person_about'][:12]}")
+            ask = x["ask_a_person_about"]
+            sides = ", ".join(f"{sum(v == side for _, v in ask)} on {side}" for side in (n, b))
+            print(f"  {x['doubtful']} doubtful grades could change the verdict ({sides}). Have a person who has not seen this reading settle "
+                  "them, blind, a few at a time; add each as a line with judge \"person\" and read again. They are (item, version):")
+            for i in range(0, len(ask), 10):
+                print("    " + ", ".join(f"{item} {v}" for item, v in ask[i:i + 10]))
         for u in x["undo"]:
             n = len(u["draw"])
             print(f"  Undisputed grades, {u['about']}: {u['grades']} of {u['of']} wrong ones, or fewer, would undo the verdict. A person who checks {n} drawn at "
