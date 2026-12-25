@@ -23,14 +23,16 @@ Backends:
 
 Adding a family is a registry entry, not a new branch in the resolver — see BACKENDS below.
 """
-import json, os, re, shutil, subprocess, tempfile
+import contextlib, getpass, json, os, re, shutil, subprocess, tempfile
 import costing
 import usage_guard
 from hermetic_driver import build_env, neutral_cwd
 
-# Pure-text sandbox = an ALLOW-list. grok's --disallowed-tools is a no-op (planted-file probe,
-# 29-Jul-2026: the token came back under both tool-name casings); --tools with one harmless tool held.
+# Pure-text sandbox = an ALLOW-list with one harmless tool. A deny list alone did not hold
+# (planted-file probe, 29-Jul-2026). The allow-list leaves grok's two tools for the user's
+# connections in place; denying those two by name does work (1.0.116, checked with grok_offer.py).
 GROK_TOOLS = "todo_write"
+GROK_SANDBOX = ["--tools", GROK_TOOLS, "--disallowed-tools", "search_tool,use_tool"]
 
 # The generator's family. A "cross-family" judge is only cross-family if we know WHO answered, and
 # a router that picks per call may pick this family: GitHub Copilot's `auto` was measured listing
@@ -150,6 +152,56 @@ class _CostTracking:
             return round(costing.notional_cost(type(self).name, self.usage), 4)
 
 
+def work_folders():
+    """Where grok's empty folders may be made, in order of choice."""
+    return [os.environ.get("GROK_JUDGE_WORKDIR"), tempfile.gettempdir(),
+            os.environ.get("ProgramData"), "/var/tmp"]
+
+
+def nameless_folder():
+    """A folder whose path names no user: grok can tell its model the path it works in."""
+    for folder in work_folders():
+        if not folder or not os.path.isdir(folder) or not os.access(folder, os.W_OK):
+            continue
+        parts = set(re.split(r"[\\/]", folder.lower()))
+        if not parts & {"users", "home", getpass.getuser().lower()}:
+            return folder
+    raise JudgeUnreachable("every folder grok could work in names this computer's user, and grok "
+                           "tells its model that path; nothing was sent. Set $GROK_JUDGE_WORKDIR to "
+                           "an existing folder whose path holds no user name")
+
+
+def link_folder(link, target):
+    """A second path to a folder. On Windows a junction, which needs no special rights."""
+    if os.name == "nt":
+        import _winapi
+        _winapi.CreateJunction(target, link)
+    else:
+        os.symlink(target, link, target_is_directory=True)
+
+
+@contextlib.contextmanager
+def grok_homes():
+    """The environment under which grok names no user. It tells its model the full path of every
+    skill it finds, in its own home and in the user's Claude plugins, and no option stops that. So
+    it gets an empty home folder, and its own (with the sign-in) through a link that names nobody."""
+    own = os.environ.get("GROK_HOME") or os.path.expanduser("~/.grok")
+    place = tempfile.mkdtemp(prefix="grok-", dir=nameless_folder())
+    link, empty = os.path.join(place, "grok"), os.path.join(place, "empty")
+    linked = False
+    try:
+        os.mkdir(empty)
+        if os.path.isdir(own):
+            link_folder(link, os.path.realpath(own))
+            linked = True
+        yield dict(os.environ, GROK_HOME=link, HOME=empty, USERPROFILE=empty)
+    finally:
+        # The link goes first and by itself, so that clearing the folder never reaches behind it.
+        if linked:
+            os.rmdir(link) if os.name == "nt" else os.unlink(link)
+        shutil.rmtree(place, ignore_errors=True)
+
+
 class GrokJudge(_CostTracking):
     """grok CLI. No model flag is passed (none is known to this repo), so the model is NOT pinned:
     every call reads back who served it (the envelope's `modelUsage` keys), `name` becomes that
@@ -163,7 +215,8 @@ class GrokJudge(_CostTracking):
         self.bin = (bin or os.environ.get("GROK_BIN") or shutil.which("grok")
                     or os.path.expanduser("~/.grok/bin/grok"))
         self.timeout = timeout
-        self.cwd = tempfile.mkdtemp(prefix="grok-judge-")  # empty: no project context to discover
+        self.cwd = None  # made by the first grade(), removed with this judge: empty, so no project
+                         # context to discover
         self._init_usage()
 
     def grade(self, prompt, schema):
@@ -172,10 +225,14 @@ class GrokJudge(_CostTracking):
             f.write(prompt); pf = f.name
         try:
             try:
-                r = subprocess.run(
-                    [self.bin, "--prompt-file", pf, "--output-format", "json",
-                     "--json-schema", json.dumps(schema), "--tools", GROK_TOOLS],
-                    capture_output=True, timeout=self.timeout, cwd=self.cwd, **PIPES)
+                self.cwd = self.cwd or tempfile.TemporaryDirectory(prefix="grok-judge-",
+                                                                   dir=nameless_folder())
+                with grok_homes() as env:
+                    r = subprocess.run(
+                        [self.bin, "--prompt-file", pf, "--output-format", "json",
+                         "--json-schema", json.dumps(schema), *GROK_SANDBOX],
+                        capture_output=True, timeout=self.timeout, cwd=self.cwd.name, env=env,
+                        **PIPES)
             except subprocess.TimeoutExpired:
                 # Contract consistency: timeout is a JudgeError like every other failure mode —
                 # a caller's per-cell handler must be able to catch ONE exception type (a raw

@@ -117,7 +117,9 @@ so the judge is a first-class, reported variable. `/bench verdict --judge both` 
 ### grok CLI notes (installed build 0.2.99; docs lag the binary)
 - Headless: `grok -p <prompt>` or `--prompt-file <path>`; `--output-format json`; `--json-schema <schema>`
   constrains structured output; response envelope carries `structuredOutput`, `usage`, `modelUsage`.
-- Sandbox for pure-text grading: an allow-list, never a deny flag (`scripts/lib/judge.py`, `GROK_TOOLS`).
+- Sandbox for pure-text grading: an allow-list, never a deny flag alone (`scripts/lib/judge.py`,
+  `GROK_SANDBOX`). `scripts/lib/grok_offer.py` shows what an installed grok really offers and tells its
+  model, without sending anything; run it after an update of the CLI.
 - `--agents <JSON>` hosts a grok-native judge/prosecutor panel (candidate for a grok-side fan-out).
 - Auth: grok.com subscription (zero marginal cost) or `XAI_API_KEY` for CI. Model `grok-4.5` = 500K ctx.
 - These flags are NOT in the public docs (docs.x.ai) but are present in the binary; pin the version.
