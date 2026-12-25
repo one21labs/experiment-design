@@ -63,7 +63,8 @@ of day could matter, let the versions take turns instead of running one after th
 - **Test the judge with planted answers in the same packs**: 24 real good ones and 24 with one thing changed (number, unit,
   at least/at most, a dropped condition, the neighbouring row). `C judges` passes a judge with at most 3 misses on either
   side. If one fails, repair the instructions; do not draw judges until one passes. The bar is
-  coarse: a judge who misses 1 in 10 still passes in 6 of 10 tries.
+  coarse: a judge who misses 1 in 10 still passes in 6 of 10 tries. When grading in batches, put a share of the plants in each.
+- Before using AI judges' grades, check in their records that the whole pack reached them and that they opened no other file.
 - Two judges, preferably of different model families and not the family being tested. A third (the referee) grades the splits;
   these still count as doubtful until a person settles them.
 - When the version itself gave no answer, grade it as not good; leaving it out flatters it. When the test equipment failed,
@@ -77,5 +78,7 @@ of day could matter, let the versions take turns instead of running one after th
   blind, a few at a time: add each as a line with judge `person`, read again, and stop when the verdict holds. Add 5 grades drawn at random from the rest: picked cases say nothing about how
   often the judges are right.
 - Groups of items or measures picked after seeing the grades are ideas for the next test, not results of this one.
+- Then sort the misses by the step that caused them, by program where you can (was the source found? was it read? was it used?).
+  The largest cause is the next thing to work on, on the tuning items.
 - Say what the test cannot show: one kind of source, items written by a model, judges of one family.
 - File the design, the grades and one line of result where the next person looks before testing again.
