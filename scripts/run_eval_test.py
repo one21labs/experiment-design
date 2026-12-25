@@ -247,6 +247,10 @@ class RunSingleQueryStubCli(unittest.TestCase):
         # run_eval.unsupported_here; `which` is stubbed because these tests bring their own claude.
         refused = run_eval.unsupported_here(which=lambda program: "stub")
         if refused:
+            if os.name != "nt":  # only native Windows may skip, or a refusal bug turns the suite green
+                self.fail("run_eval.unsupported_here refuses a machine that can run the stream "
+                          "loop, so these tests would never run anywhere: " + refused +
+                          " Fix unsupported_here, not this test.")
             self.skipTest("not run here: " + refused + " Run this file under WSL or Linux to "
                           "cover the stream loop: python3 scripts/run_eval_test.py")
         bindir = tempfile.mkdtemp(prefix="stub-claude-")

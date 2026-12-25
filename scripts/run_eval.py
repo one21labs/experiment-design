@@ -439,8 +439,10 @@ def unsupported_here(os_name=os.name, which=shutil.which):
         return ("`/bench trigger` needs macOS, Linux or WSL: it reads the `claude` stream with "
                 "select(), which native Windows does not support on pipes. On Windows, either "
                 "run it inside WSL (with `claude` installed and signed in there), or check that "
-                "a description fires with the built-in `claude plugin eval <plugin folder>` "
-                "(cases graded by `tool_used: Skill`; see `claude plugin eval --help`).")
+                "the description as written in SKILL.md fires with the built-in "
+                "`claude plugin eval <folder of the plugin that holds the skill>` (cases graded "
+                "by `tool_used: Skill`; see `claude plugin eval --help`). That command cannot "
+                "try a --description override; for that, use WSL.")
     if which("claude") is None:
         return ("`claude` is not on PATH. `/bench trigger` drives the Claude Code command-line "
                 "program; the Claude desktop app alone does not put it on PATH. Install the CLI "
