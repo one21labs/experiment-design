@@ -1,0 +1,77 @@
+name: apple-chip
+# The harness tests on an Apple-chip (arm64) Mac, apart from ci.yml, so that waiting for such a
+# Mac never fails or holds up a change. In December 2026 GitHub ran short of them: a job that got
+# no machine within about 15 minutes was cancelled by GitHub and its run marked failed, and no
+# setting makes it wait longer (https://github.com/orgs/community/discussions/211885).
+# So this run gives up by itself before that, ends as "cancelled", and the schedule tries again
+# until one run has passed on the current commit of main. A red run here is a real test failure.
+# Once arm64 Macs are reliable again: put macos-latest back in ci.yml and delete this file.
+on:
+  schedule:
+    - cron: "17 */4 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths: [.github/workflows/apple-chip.yml]
+permissions:
+  contents: read
+  actions: write  # to cancel this run
+concurrency:
+  group: apple-chip-${{ github.ref }}
+env:
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  needed:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.look.outputs.run }}
+    steps:
+      - id: look
+        name: has this commit passed already?
+        # A run that skips the Mac also ends as success, but only after a run that passed on it.
+        run: |
+          set -e
+          passed=0
+          if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+            passed=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/apple-chip.yml/runs?head_sha=$GITHUB_SHA&status=success" --jq .total_count)
+          fi
+          echo "earlier passing runs on $GITHUB_SHA: $passed"
+          if [ "$passed" = 0 ]; then echo "run=yes"; else echo "run=no"; fi >> "$GITHUB_OUTPUT"
+  arm64:
+    needs: needed
+    if: needs.needed.outputs.run == 'yes'
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: harness tests on an Apple-chip Mac
+        timeout-minutes: 20
+        run: |
+          set -e
+          test "$(uname -m)" = arm64
+          python scripts/lib/check_reachability.py scripts scripts/lib
+          for t in scripts/*_test.py scripts/lib/*_test.py; do
+            echo "== $t"
+            python "$t" -v
+          done
+  give-up:
+    needs: needed
+    if: needs.needed.outputs.run == 'yes'
+    runs-on: ubuntu-latest
+    env:
+      WAIT_MINUTES: 12  # less than the 15 or so after which GitHub fails the run
+    steps:
+      - name: cancel this run if no Mac came
+        run: |
+          set -e
+          end=$((SECONDS + WAIT_MINUTES * 60))
+          while [ $SECONDS -lt $end ]; do
+            status=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '.jobs[] | select(.name == "arm64") | .status')
+            echo "arm64 job: ${status:-not listed yet}"
+            case "$status" in in_progress|completed) exit 0 ;; esac
+            sleep 20
+          done
+          echo "::notice::No Apple-chip Mac within $WAIT_MINUTES minutes. Nothing was tested; the next scheduled run tries again."
+          gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/cancel"
+          sleep 60  # the cancel ends this step
