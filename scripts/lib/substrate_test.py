@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Decision-logic tests for the substrate adapter's pure functions (config build + output parse).
 No promptfoo/network. one21tools' CLAUDE.md: no script ships without a test of its decision logic."""
-import os, stat, sys, tempfile, unittest
+import os, sys, tempfile, unittest
 
 sys.path.insert(0, os.path.dirname(__file__))
 import substrate as sub  # noqa: E402
@@ -96,20 +96,70 @@ class TestSubstrate(unittest.TestCase):
 
 
 def _stub(body):
-    """A stub CLI (python script) in a fresh temp dir; returns its argv."""
+    """A stub CLI (python script) in a fresh temp dir; returns its argv. The argv names the
+    interpreter: Windows cannot launch a file by its #! line ([WinError 193])."""
     d = tempfile.mkdtemp(prefix="stubcli-")
     p = os.path.join(d, "cli")
-    with open(p, "w") as f:
-        f.write("#!" + sys.executable + "\nimport os, sys, time\n" + body + "\n")
-    os.chmod(p, os.stat(p).st_mode | stat.S_IEXEC)
-    return [p]
+    with open(p, "w", encoding="utf-8") as f:
+        f.write("import os, sys, time\n" + body + "\n")
+    return [sys.executable, p]
 
 
 class TestNativeSubstrate(unittest.TestCase):
-    def _run(self, body, timeout=30):
-        rows = sub.NativeSubstrate(workers=2, timeout=timeout).run(["p0"], [{"name": "A", "cmd": _stub(body)}])
+    def _run(self, body, timeout=30, prompt="p0", stdin=False):
+        arm = {"name": "A", "cmd": _stub(body)}
+        if stdin:
+            arm["stdin"] = True
+        rows = sub.NativeSubstrate(workers=2, timeout=timeout).run([prompt], [arm])
         self.assertEqual(len(rows), 1)
         return rows[0]
+
+    # The CLIs an arm drives (claude -p, grok -p) write UTF-8 whatever the platform's own
+    # encoding is. Arrow, e-acute, right curly quote, emoji: the curly quote's UTF-8 bytes hold
+    # 0x9D, which Windows' default cp1252 cannot decode at all.
+    UTF8_TEXT = "arrow \u2192 e-acute \u00e9 quote \u201d emoji \U0001F600"
+
+    def test_utf8_output_comes_back_intact(self):
+        # On Windows (cp1252) a reply with a curly quote came back as '' with NO error (the
+        # reader thread died on byte 0x9D), so a lost generation was graded as quality 0; a
+        # reply without that byte came back garbled.
+        r = self._run("sys.stdout.buffer.write(%a.encode('utf-8'))" % self.UTF8_TEXT)
+        self.assertEqual(r["output"], self.UTF8_TEXT)
+        self.assertNotIn("error", r)
+
+    def test_utf8_envelope_output_comes_back_intact(self):
+        envelope = __import__("json").dumps({"result": self.UTF8_TEXT, "is_error": False},
+                                            ensure_ascii=False)
+        r = self._run("sys.stdout.buffer.write(%a.encode('utf-8'))" % envelope)
+        self.assertEqual(r["output"], self.UTF8_TEXT)
+        self.assertNotIn("error", r)
+
+    def test_a_stdin_prompt_reaches_the_arm_as_utf8(self):
+        # On Windows the prompt was encoded as cp1252: UnicodeEncodeError escaped the pool and
+        # aborted the run (arrow, emoji), or the arm got non-UTF-8 bytes (e-acute as 0xE9).
+        r = self._run("sys.stdout.write(sys.stdin.buffer.read().hex())",
+                      prompt=self.UTF8_TEXT, stdin=True)
+        self.assertNotIn("error", r)
+        self.assertEqual(bytes.fromhex(r["output"]).decode("utf-8"), self.UTF8_TEXT)
+
+    def test_an_argv_prompt_reaches_the_arm_intact(self):
+        r = self._run("sys.stdout.write(sys.argv[-1].encode('utf-8').hex())", prompt=self.UTF8_TEXT)
+        self.assertNotIn("error", r)
+        self.assertEqual(bytes.fromhex(r["output"]).decode("utf-8"), self.UTF8_TEXT)
+
+    def test_undecodable_output_bytes_are_replaced_not_a_crash(self):
+        # On Linux UnicodeDecodeError escaped the pool and aborted the run, losing every paid
+        # generation; on Windows the bytes came back as cp1252 letters. Each bad byte becomes
+        # U+FFFD and the rest of the reply survives.
+        r = self._run("sys.stdout.buffer.write(b'ok \\xff\\xfe end')")
+        self.assertEqual(r["output"], "ok \ufffd\ufffd end")
+
+    def test_a_failed_calls_utf8_stderr_is_in_the_error_not_a_crash(self):
+        # On Windows the stderr reader died on byte 0x9D, r.stderr was None and AttributeError
+        # escaped the pool and aborted the run.
+        r = self._run("sys.stderr.buffer.write(%a.encode('utf-8')); sys.exit(1)" % self.UTF8_TEXT)
+        self.assertIn("exit 1", r["error"])
+        self.assertIn(self.UTF8_TEXT, r["error"])
 
     def test_success_row_carries_no_error(self):
         r = self._run('print(\'{"result": "ok", "is_error": false}\')')

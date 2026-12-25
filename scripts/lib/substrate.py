@@ -138,10 +138,15 @@ class NativeSubstrate:
         # CLAUDE.md, .claude/skills); user-scope plugins and skills still load unless the arm
         # commands disable them. An arm's paths must be absolute (bench_skill refuses relative
         # ones). env drops the parent session (arm_env).
+        # The pipes are UTF-8 on every platform, because the CLIs an arm drives write UTF-8:
+        # under Windows' default (cp1252) a reply holding a curly quote came back as '' with no
+        # error, and a stdin prompt holding an arrow raised out of the pool. errors="replace":
+        # a byte that is not UTF-8 becomes U+FFFD instead of aborting the run.
         row = {"prompt_id": pid, "arm": arm["name"]}
         argv, stdin = (arm["cmd"], prompt) if arm.get("stdin") else (arm["cmd"] + [prompt], None)
         try:
             r = subprocess.run(argv, input=stdin, capture_output=True, text=True,
+                               encoding="utf-8", errors="replace",
                                timeout=self.timeout, cwd=cwd, env=env)
         except subprocess.TimeoutExpired:
             return {**row, "output": "", "error": f"timeout after {self.timeout}s"}
