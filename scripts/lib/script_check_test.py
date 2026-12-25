@@ -28,9 +28,24 @@ REPORT_BYTES = ("import json, os, sys\n"
                 "    seen = [sys.stdin.buffer.read().hex(), f.read().hex()]\n"
                 "with open(sys.argv[1], 'w') as f:\n"
                 "    json.dump(seen, f)\n")
-# Prints "boom" and two bytes no platform's default decoding reads (0xff is not UTF-8, 0x9d is
-# not cp1252) on stderr, then exits with the code in its first argument.
+# Prints "boom" and two bytes that are not UTF-8, the encoding run_check reads a check's output
+# in (0xff never occurs in UTF-8; 0x9d is a continuation byte with no lead byte before it), on
+# stderr, then exits with the code in its first argument.
 NOISY_EXIT = "import sys; sys.stderr.buffer.write(b'boom \\xff\\x9d'); sys.exit(int(sys.argv[1]))"
+# The way most checks are written: the reply read in text mode, with no encoding named. Each
+# exits 0 when the reply holds its needle (written as an escape, so the argv stays ASCII).
+TEXT_FILE_HAS_QUOTE = ("import os, sys\n"
+                       "with open(os.environ['BENCH_OUTPUT_FILE']) as f:\n"
+                       "    sys.exit(0 if '\\u201d' in f.read() else 1)\n")
+TEXT_STDIN_HAS_CAFE = "import sys; sys.exit(0 if 'caf\\u00e9' in sys.stdin.read() else 1)"
+# Prints "café → bad" as UTF-8 on stderr, then exits 2.
+UTF8_STDERR_EXIT_2 = ("import sys; sys.stderr.buffer.write("
+                      "'caf\\u00e9 \\u2192 bad'.encode('utf-8')); sys.exit(2)")
+# Prints "out" on stdout and "boom" on stderr, then exits 2.
+OUT_AND_BOOM_EXIT_2 = ("import sys; sys.stdout.write('out\\n'); sys.stderr.write('boom\\n'); "
+                       "sys.exit(2)")
+# Prints two lines with a Windows line end between them on stderr, then exits 2.
+CRLF_STDERR_EXIT_2 = "import sys; sys.stderr.buffer.write(b'one\\r\\ntwo'); sys.exit(2)"
 
 FIX = ("The check must get the reply's exact text as UTF-8 with its newlines unchanged, on every "
        "system. Fix script_check.run_check: write output.txt and stdin as output.encode('utf-8') "
@@ -49,6 +64,23 @@ def seen_by_check(reply):
     finally:
         os.remove(report)
     return bytes.fromhex(on_stdin), bytes.fromhex(in_file)
+
+
+class caller_utf8_mode(object):
+    """For the block, the caller's own PYTHONUTF8 is `value` (None = not set); restored after."""
+
+    def __init__(self, value):
+        self.value = value
+
+    def __enter__(self):
+        self.was = os.environ.pop("PYTHONUTF8", None)
+        if self.value is not None:
+            os.environ["PYTHONUTF8"] = self.value
+
+    def __exit__(self, *exc):
+        os.environ.pop("PYTHONUTF8", None)
+        if self.was is not None:
+            os.environ["PYTHONUTF8"] = self.was
 
 
 class TestScriptCheck(unittest.TestCase):
@@ -110,6 +142,88 @@ class TestScriptCheck(unittest.TestCase):
             sc.run_check(py(NOISY_EXIT, "2"), "x")
         self.assertIn("boom", str(ctx.exception), "the CheckError lost what the check printed "
                       "because part of it was not decodable. " + fix)
+        self.assertIn("boom \ufffd\ufffd", str(ctx.exception), "the two bytes that are not "
+                      "UTF-8 must each show as U+FFFD: the check's output is read as UTF-8 on "
+                      "every system, not in the platform's encoding (cp1252 reads 0xff as a "
+                      "letter). Fix script_check.run_check: decode it with encoding='utf-8', "
+                      "errors='replace'.")
+
+    def test_text_mode_python_check_reads_a_non_ascii_reply(self):
+        # Most checks read the reply in text mode with no encoding named. On Windows that is
+        # cp1252 unless Python's UTF-8 mode is on: the reply's UTF-8 bytes then decode wrong (a
+        # needle is missed) or not at all (byte 0x9d of a curly quote: the check dies with a
+        # traceback, Python exits 1, and the cell is scored "not met" for a reply that met it).
+        fix = ("Fix script_check.run_check: env.setdefault('PYTHONUTF8', '1') in the check's "
+               "environment, on every system, so a Python check reads the reply as the UTF-8 "
+               "it is written in.")
+        with caller_utf8_mode(None):
+            self.assertIs(sc.run_check(py(TEXT_FILE_HAS_QUOTE), "she said \u201chi\u201d"), True,
+                          "a check that reads $BENCH_OUTPUT_FILE in text mode did not find the "
+                          "right curly quote (U+201D) the reply holds. " + fix)
+            self.assertIs(sc.run_check(py(TEXT_STDIN_HAS_CAFE), "un caf\u00e9 noir"), True,
+                          "a check that reads stdin in text mode did not find 'caf\u00e9' in "
+                          "the reply. " + fix)
+
+    def test_utf8_mode_the_caller_set_is_kept(self):
+        seen = []
+        orig = sc.subprocess.run
+
+        def spy(argv, **kw):
+            seen.append(kw["env"].get("PYTHONUTF8"))
+            return orig(argv, **kw)
+        sc.subprocess.run = spy
+        try:
+            with caller_utf8_mode("0"):
+                sc.run_check(py(HAS_ANSWER), "answer")
+            with caller_utf8_mode(None):
+                sc.run_check(py(HAS_ANSWER), "answer")
+        finally:
+            sc.subprocess.run = orig
+        self.assertEqual(seen, ["0", "1"], "the check's PYTHONUTF8 must be the caller's own "
+                         "value when they set one, and '1' when they did not. Fix "
+                         "script_check.run_check: env.setdefault('PYTHONUTF8', '1'), not an "
+                         "assignment and not a platform branch.")
+
+    def test_reply_that_is_not_encodable_is_a_check_error_not_a_crash(self):
+        # A lone surrogate (half an emoji, possible from a JSON envelope) has no UTF-8 form.
+        # That must exclude one cell, not abort the run with a UnicodeEncodeError.
+        try:
+            with self.assertRaises(sc.CheckError) as ctx:
+                sc.run_check(py(HAS_ANSWER), "x \ud83d")
+        except UnicodeError as e:
+            self.fail("run_check raised %r, not a CheckError, for a reply holding a lone "
+                      "surrogate: that aborts the whole run instead of excluding one cell. Fix "
+                      "script_check.run_check: catch UnicodeEncodeError around "
+                      "output.encode('utf-8') and raise CheckError saying what happened, why "
+                      "and what to do." % (e,))
+        said = str(ctx.exception)
+        for part in ("U+D83D", "surrogate", "UTF-8", "excluded"):
+            self.assertIn(part, said, "the CheckError for an unencodable reply must say what "
+                          "happened, why and what to do next; it lacks %r." % part)
+
+    def test_output_the_check_prints_is_quoted_as_utf8_with_plain_newlines(self):
+        fix = ("Fix script_check.run_check: decode what the check printed with "
+               "encoding='utf-8', errors='replace' and universal newlines, not the platform's "
+               "encoding (cp1252 on Windows shows UTF-8 as mojibake).")
+        with self.assertRaises(sc.CheckError) as ctx:
+            sc.run_check(py(UTF8_STDERR_EXIT_2), "x")
+        self.assertIn("caf\u00e9 \u2192 bad", str(ctx.exception), "the CheckError does not "
+                      "quote the check's UTF-8 stderr as it was written. " + fix)
+        with self.assertRaises(sc.CheckError) as ctx:
+            sc.run_check(py(CRLF_STDERR_EXIT_2), "x")
+        self.assertIn("one\ntwo", str(ctx.exception), "a Windows line end in the check's "
+                      "output must be quoted as '\\n'. " + fix)
+
+    def test_stderr_is_quoted_in_preference_to_stdout(self):
+        with self.assertRaises(sc.CheckError) as ctx:
+            sc.run_check(py(OUT_AND_BOOM_EXIT_2), "x")
+        fix = ("A failed check explains itself on stderr; stdout is quoted only when stderr is "
+               "empty. Fix script_check.run_check: quote `r.stderr or r.stdout`, in that order.")
+        # The quoted part only: the path of this Python, also in the message, may hold "out".
+        quoted = str(ctx.exception).split("(0 = met, 1 = not met): ", 1)[-1]
+        self.assertIn("boom", quoted, "the CheckError lacks the check's stderr. " + fix)
+        self.assertNotIn("out", quoted, "the CheckError quotes the check's stdout "
+                         "although it wrote to stderr. " + fix)
 
     def test_check_of_and_text_of_read_both_expectation_shapes(self):
         self.assertIsNone(sc.check_of("plain"))
