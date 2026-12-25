@@ -8,7 +8,8 @@ native fallback ships for environments without promptfoo. Stdlib only (JSON conf
 
 A Substrate.run(prompts, arms) -> list of {"prompt_id","arm","output"}, where an Arm is
   {"name": "C", "cmd": [argv...]}  and the prompt text is fed on stdin. A native row whose call
-  failed (nonzero exit, envelope is_error, timeout, unlaunchable argv) — or a promptfoo row with a
+  failed (nonzero exit, envelope is_error, timeout, unlaunchable argv, a reply or prompt that is
+  not UTF-8) — or a promptfoo row with a
   response error, success false, or no output — also carries "error": it is not an output.
 The bench layer then normalizes + grades those outputs with judge.py / benchstats.py.
 """
@@ -123,6 +124,11 @@ class PromptfooSubstrate:
             return parse_promptfoo_output(json.load(f))
 
 
+def _newlines(s):
+    """The line ends text mode gave: "\\r\\n" and a lone "\\r" both become "\\n"."""
+    return s.replace("\r\n", "\n").replace("\r", "\n")
+
+
 class NativeSubstrate:
     """Fallback: shell each (prompt, arm) directly. Hermetic — the arm cmd denies tools itself."""
     name = "native"
@@ -138,29 +144,45 @@ class NativeSubstrate:
         # CLAUDE.md, .claude/skills); user-scope plugins and skills still load unless the arm
         # commands disable them. An arm's paths must be absolute (bench_skill refuses relative
         # ones). env drops the parent session (arm_env).
-        # The pipes are UTF-8 on every platform, because the CLIs an arm drives write UTF-8:
-        # under Windows' default (cp1252) a reply holding a curly quote came back as '' with no
-        # error, and a stdin prompt holding an arrow raised out of the pool. errors="replace":
-        # a byte that is not UTF-8 becomes U+FFFD instead of aborting the run.
+        # The pipes carry bytes, and those bytes are UTF-8 on every platform, because the CLIs an
+        # arm drives write UTF-8. Text mode got this wrong three ways: under Windows' default
+        # (cp1252) a reply holding a curly quote came back as '' with no error; with
+        # errors="replace" a reply that was not UTF-8 came back with U+FFFD in it and was
+        # graded; and a stdin prompt had each "\n" rewritten to "\r\n" on Windows. So: the
+        # prompt's UTF-8 bytes go in unchanged, and a reply that is not UTF-8 is a failed call.
         row = {"prompt_id": pid, "arm": arm["name"]}
-        argv, stdin = (arm["cmd"], prompt) if arm.get("stdin") else (arm["cmd"] + [prompt], None)
         try:
-            r = subprocess.run(argv, input=stdin, capture_output=True, text=True,
-                               encoding="utf-8", errors="replace",
+            data = prompt.encode("utf-8")
+        except UnicodeEncodeError as e:  # a lone surrogate: no UTF-8 form, on stdin or in argv
+            return {**row, "output": "", "error":
+                    f"prompt cannot be sent as UTF-8 ({e.reason}, character {e.start}): arm not "
+                    "run, it would have answered a different prompt. Fix that character in the "
+                    "prompt set and rerun."}  # the caller keeps 200 characters: stay inside
+        argv, stdin = (arm["cmd"], data) if arm.get("stdin") else (arm["cmd"] + [prompt], None)
+        try:
+            r = subprocess.run(argv, input=stdin, capture_output=True,
                                timeout=self.timeout, cwd=cwd, env=env)
         except subprocess.TimeoutExpired:
             return {**row, "output": "", "error": f"timeout after {self.timeout}s"}
         except OSError as e:  # unlaunchable argv (e.g. a relative path from the neutral cwd)
             return {**row, "output": "", "error": f"launch failed: {e}"[:200]}
-        row["output"] = unwrap_cli_output(r.stdout)
         try:
-            is_error = json.loads(r.stdout).get("is_error") is True
+            stdout = _newlines(r.stdout.decode("utf-8"))
+        except UnicodeDecodeError as e:
+            return {**row, "output": "", "error":
+                    f"reply is not UTF-8 (byte 0x{r.stdout[e.start]:02x} at offset {e.start}): "
+                    "its text cannot be read back as written, so it is not graded. The arm must "
+                    "write UTF-8; a Python arm on Windows needs PYTHONUTF8=1."}
+        stderr = _newlines(r.stderr.decode("utf-8", errors="replace"))  # only quoted below
+        row["output"] = unwrap_cli_output(stdout)
+        try:
+            is_error = json.loads(stdout).get("is_error") is True
         except Exception:
             is_error = False
         if r.returncode != 0 or is_error:
             # a failed or usage-limited call is not a quality result: the caller excludes it
             row["error"] = f"exit {r.returncode}{' is_error' if is_error else ''}: " \
-                           f"{(r.stderr.strip() or row['output'])[-200:]}"
+                           f"{(stderr.strip() or row['output'])[-200:]}"
         return row
 
     def run(self, prompts, arms, workdir=None):

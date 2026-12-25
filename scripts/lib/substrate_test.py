@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Decision-logic tests for the substrate adapter's pure functions (config build + output parse).
 No promptfoo/network. one21tools' CLAUDE.md: no script ships without a test of its decision logic."""
-import os, sys, tempfile, unittest
+import os, shutil, sys, tempfile, unittest
 
 sys.path.insert(0, os.path.dirname(__file__))
 import substrate as sub  # noqa: E402
@@ -108,6 +108,7 @@ def _stub(body):
 class TestNativeSubstrate(unittest.TestCase):
     def _run(self, body, timeout=30, prompt="p0", stdin=False):
         arm = {"name": "A", "cmd": _stub(body)}
+        self.addCleanup(shutil.rmtree, os.path.dirname(arm["cmd"][1]), ignore_errors=True)
         if stdin:
             arm["stdin"] = True
         rows = sub.NativeSubstrate(workers=2, timeout=timeout).run([prompt], [arm])
@@ -137,22 +138,65 @@ class TestNativeSubstrate(unittest.TestCase):
     def test_a_stdin_prompt_reaches_the_arm_as_utf8(self):
         # On Windows the prompt was encoded as cp1252: UnicodeEncodeError escaped the pool and
         # aborted the run (arrow, emoji), or the arm got non-UTF-8 bytes (e-acute as 0xE9).
+        # The prompt's bytes go through unchanged: text mode on Windows turned each "\n" into
+        # "\r\n", so the arm was asked a different prompt than the one recorded.
+        prompt = self.UTF8_TEXT + "\nsecond line\n"
         r = self._run("sys.stdout.write(sys.stdin.buffer.read().hex())",
-                      prompt=self.UTF8_TEXT, stdin=True)
+                      prompt=prompt, stdin=True)
         self.assertNotIn("error", r)
-        self.assertEqual(bytes.fromhex(r["output"]).decode("utf-8"), self.UTF8_TEXT)
+        self.assertEqual(bytes.fromhex(r["output"]), prompt.encode("utf-8"))
 
     def test_an_argv_prompt_reaches_the_arm_intact(self):
         r = self._run("sys.stdout.write(sys.argv[-1].encode('utf-8').hex())", prompt=self.UTF8_TEXT)
         self.assertNotIn("error", r)
         self.assertEqual(bytes.fromhex(r["output"]).decode("utf-8"), self.UTF8_TEXT)
 
-    def test_undecodable_output_bytes_are_replaced_not_a_crash(self):
+    def test_a_prompt_that_is_not_valid_unicode_is_an_error_row_not_a_crash(self):
+        # A lone surrogate has no UTF-8 form. errors="replace" sent "?" in its place on stdin
+        # with no error (the arm answered a different prompt); as an argv element it raised out
+        # of the pool on Linux and aborted the run.
+        for stdin in (True, False):
+            with self.subTest(stdin=stdin):
+                r = self._run("sys.stdout.write('answered')", prompt="bad \ud800 prompt",
+                              stdin=stdin)
+                self.assertEqual(r["output"], "")
+                self.assertIn("prompt", r["error"])
+                self.assertIn("UTF-8", r["error"])
+                self.assertLessEqual(len(r["error"]), 200)  # bench_skill keeps the first 200
+
+    def test_undecodable_output_bytes_are_an_error_row_not_a_crash(self):
         # On Linux UnicodeDecodeError escaped the pool and aborted the run, losing every paid
-        # generation; on Windows the bytes came back as cp1252 letters. Each bad byte becomes
-        # U+FFFD and the rest of the reply survives.
+        # generation; on Windows the bytes came back as cp1252 letters; with errors="replace"
+        # each bad byte became U+FFFD and the damaged reply was graded. A reply that is not
+        # UTF-8 is a failed call: an error row, excluded, and the run carries on.
         r = self._run("sys.stdout.buffer.write(b'ok \\xff\\xfe end')")
-        self.assertEqual(r["output"], "ok \ufffd\ufffd end")
+        self.assertEqual(r["output"], "")
+        self.assertIn("not UTF-8", r["error"])
+
+    def test_a_cp1252_reply_is_an_error_row_that_names_the_fix(self):
+        # What a Python wrapper arm's print('naïve café') writes on Windows (cp1252: 0xEF,
+        # 0xE9). It came back as 'na\ufffdve caf\ufffd' with no error and was graded.
+        r = self._run("sys.stdout.buffer.write(%a.encode('cp1252'))" % "na\u00efve caf\u00e9")
+        self.assertEqual(r["output"], "")
+        self.assertNotIn("\ufffd", r["error"])
+        for part in ("not UTF-8", "must write UTF-8", "PYTHONUTF8=1"):
+            self.assertIn(part, r["error"])
+        # bench_skill records the first 200 characters of a generation error: the fix must
+        # be inside them.
+        self.assertLessEqual(len(r["error"]), 200)
+
+    def test_output_line_ends_are_normalised_as_text_mode_did(self):
+        # Bytes mode must not change what a valid UTF-8 reply looked like in text mode:
+        # "\r\n" and a lone "\r" both come back as "\n".
+        r = self._run("sys.stdout.buffer.write(b'a\\r\\nb\\rc\\n\\r\\nd')")
+        self.assertEqual(r["output"], "a\nb\nc\n\nd")
+        self.assertNotIn("error", r)
+
+    def test_non_utf8_stderr_of_a_failed_call_is_quoted_not_a_crash(self):
+        # stderr is only quoted in the error message, so a bad byte there is replaced.
+        r = self._run("sys.stderr.buffer.write(b'boom \\xff end'); sys.exit(1)")
+        self.assertIn("exit 1", r["error"])
+        self.assertIn("boom \ufffd end", r["error"])
 
     def test_a_failed_calls_utf8_stderr_is_in_the_error_not_a_crash(self):
         # On Windows the stderr reader died on byte 0x9D, r.stderr was None and AttributeError
@@ -184,6 +228,7 @@ class TestNativeSubstrate(unittest.TestCase):
     def test_arms_run_outside_the_callers_project(self):
         # both arms must not auto-load the caller's CLAUDE.md / .claude/skills via cwd discovery
         proj = tempfile.mkdtemp(prefix="adopter-proj-")
+        self.addCleanup(shutil.rmtree, proj, ignore_errors=True)
         old = os.getcwd()
         os.chdir(proj)
         try:
@@ -208,21 +253,37 @@ class TestNativeSubstrate(unittest.TestCase):
                    "CLAUDE_CODE_REMOTE_SESSION_ID": "parent", "CLAUDE_CODE_SYNC_SKILLS": "1",
                    "CLAUDE_CONFIG_DIR": "/nonexistent-cfg", "CLAUDE_CODE_OAUTH_TOKEN": "tok",
                    "SKILLBENCH_PLAIN": "kept"}
+        # The arm's environment holds live credentials, and a failing test's message lands in
+        # CI logs: the stub prints only the names this test reads, and every assertion below
+        # compares NAMES, so no failure message can carry a value. The canary is a planted
+        # name the test does not read: its value must not be in the stub's output at all.
+        canary = "canary-value-that-must-not-be-printed"
+        planted["SKILLBENCH_UNREAD_CANARY"] = canary
+        read = sorted(set(planted) - {"SKILLBENCH_UNREAD_CANARY"} | {"CLAUDE_EFFORT", "PATH"})
         old = {k: os.environ.get(k) for k in planted}
         os.environ.update(planted)
         try:
-            r = self._run("import json; print(json.dumps(dict(os.environ)))")
+            r = self._run("import json; print(json.dumps({k: os.environ[k] for k in %r "
+                          "if k in os.environ}))" % (read,))
         finally:
             for k, v in old.items():
                 os.environ.pop(k) if v is None else os.environ.__setitem__(k, v)
+        self.assertFalse(canary in r["output"],
+                         "the stub printed an environment value this test does not read "
+                         "(output withheld: it may hold credentials)")
+        self.assertFalse("error" in r, "the stub arm failed (its output is withheld)")
         env = __import__("json").loads(r["output"])
-        for k in ("CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_REMOTE_SESSION_ID",
-                  "CLAUDE_CODE_SYNC_SKILLS", "CLAUDE_EFFORT"):
-            self.assertNotIn(k, env)  # no session key, and no hermetic override
-        self.assertEqual(env["CLAUDE_CONFIG_DIR"], "/nonexistent-cfg")  # the caller's own, kept
-        self.assertEqual(env["CLAUDE_CODE_OAUTH_TOKEN"], "tok")  # the user's own login survives
-        self.assertEqual(env["SKILLBENCH_PLAIN"], "kept")
-        self.assertEqual(env["PATH"], os.environ["PATH"])
+        self.assertEqual(sorted(set(env) - set(read)), [])  # nothing but the names read
+        dropped = ("CLAUDECODE", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_REMOTE_SESSION_ID",
+                   "CLAUDE_CODE_SYNC_SKILLS", "CLAUDE_EFFORT")
+        # no session key, and no hermetic override
+        self.assertEqual([k for k in dropped if k in env], [])
+        kept = {"CLAUDE_CONFIG_DIR": "/nonexistent-cfg",   # the caller's own, kept
+                "CLAUDE_CODE_OAUTH_TOKEN": "tok",          # the user's own login survives
+                "SKILLBENCH_PLAIN": "kept",
+                "PATH": os.environ["PATH"]}
+        self.assertEqual([k for k in sorted(kept) if k not in env], [])  # each is present
+        self.assertEqual([k for k in sorted(kept) if env.get(k) != kept[k]], [])  # and unchanged
 
 
 if __name__ == "__main__":
