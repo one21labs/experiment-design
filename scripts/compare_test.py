@@ -6,11 +6,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import compare as c
 
+# bad_margin 0.06: 100 items in 20 groups cannot prove less (no bad answer more in any of them still allows 5.7 points).
 DESIGN = {
     "question": "Does B replace A?", "good": ["right"], "bad": ["wrong"], "grades": ["right", "partly", "wrong", "not found"],
     "judges": ["j1", "j2"], "referee": "ref", "sets": {"tuning": "t", "held_out": "h"},
     "comparisons": [{"name": "D1", "base": "A", "new": "B", "claim": "better",
-                     "bad_margin": 0.05, "if_shown": "B becomes the default", "if_not_shown": "A stays"}],
+                     "bad_margin": 0.06, "if_shown": "B becomes the default", "if_not_shown": "A stays"}],
     "looks": [{"items": 100, "p": 0.02}, {"items": 160, "p": 0.042}], "groups": 47, "differ": 0.30, "bad_differ": 0.10,
     "smallest_useful": 0.15,
 }
@@ -395,6 +396,24 @@ class OutsideReview(unittest.TestCase):
         d.update(looks=[{"items": 20, "p": 0.05}], groups=20, differ=0.01, smallest_useful=0.005)
         r = c.plan(d, runs=300)
         self.assertLess(max(x["passes_if_equal"] for x in r["no_worse"]), 0.05)  # the formula said 61 %
+
+
+    # --- found by Grok 4.7 the same night, reproduced before the fix
+
+    def test_items_that_share_groups_prove_less_when_no_answer_differs(self):
+        same = [("right", "right")] * 160
+        d = self.no_worse(0.03)
+        d["comparisons"][0].pop("bad_margin")
+        d["looks"] = [{"items": 160, "p": 0.05}]
+        alone = c.read(d, grades(same, groups=160), 1)["comparisons"][0]
+        shared = c.read(d, grades(same, groups=40), 1)["comparisons"][0]
+        self.assertEqual(alone["verdict"], "NO WORSE")       # 160 unrelated items: a loss of 2.3 points at most
+        self.assertEqual(shared["verdict"], "NOT PROVEN")    # 4 in each of 40 groups count as 110: 3.3 points
+        self.assertAlmostEqual(shared["low"], -(1 - 0.025 ** (1 / (160 / 1.45))), places=6)
+
+    def test_plan_does_not_count_a_proven_loss_as_a_proven_gain(self):
+        found, _ = c.simulate(design(), -0.15, 0.0, 300, random.Random(2))
+        self.assertLess(found, 0.02)
 
 
 if __name__ == "__main__":

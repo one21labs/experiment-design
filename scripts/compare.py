@@ -70,8 +70,10 @@ def interval(groups, p=0.05):
     rare events. So each end is at least as far out as the exact limit for the events on its side: below the mean by what
     the losses seen still allow, above it by what the wins seen still allow (no event: 1 - (p/2)^(1/items)). Before
     24 Dec 2026 only the no-event limit was used, and a loss as large as the margin passed as "no worse" in 10 % of cases
-    where 2.5 % was meant. The exact limit takes the items of a group as unrelated; when they are alike it is too narrow
-    (no difference seen in 160 items of 47 groups: 2.3 %, 3.1 % with likeness 0.15, 7.5 % when a group's items always agree)."""
+    where 2.5 % was meant. In the no-event limit items that share a group count for less: as items / (1 + (items per
+    group - 1) * 0.15), the tool's value for items that are much alike (ALIKE). No difference seen in 160 items of 47
+    groups then proves 3.1 %, not 2.3 %; if a group's items always agreed it would be 7.5 %, which no data can rule out.
+    Once events are seen, their spread between groups is in the first width, so the exact limit counts every item."""
     n, g = sum(map(len, groups)), len(groups)
     mean = sum(map(sum, groups)) / n
     if g < 2:
@@ -79,9 +81,11 @@ def interval(groups, p=0.05):
     spread = sum((sum(v) - mean * len(v)) ** 2 for v in groups)
     half = t_value(p, g - 1) * math.sqrt(g / (g - 1) * spread) / n
 
+    worth = round(n / (1 + (n / g - 1) * ALIKE[-1]), 6)
+
     def least(events):
         k = math.ceil(events - 1e-9)
-        return max(1 - (p / 2) ** (1 / n), rare_upper(k, n, p / 2) - k / n if k <= RARE else 0.0)
+        return max(1 - (p / 2) ** (1 / worth), rare_upper(k, n, p / 2) - k / n if k <= RARE else 0.0)
     down = max(half, least(-sum(x for v in groups for x in v if x < 0)))
     up = max(half, least(sum(x for v in groups for x in v if x > 0)))
     return mean, max(-1.0, mean - down), min(1.0, mean + up)
@@ -171,8 +175,9 @@ def group_shift(rng, gain, sd, differ):
     return high if rng.random() < (gain - low) / (high - low) else low
 
 
-def simulate(d, gain, alike, runs, rng, claims=1):
-    """How often a true `gain` is called: (at any look, at the first look). Several claims are corrected as if equal.
+def simulate(d, gain, alike, runs, rng, claims=1, either=False):
+    """How often a true `gain` is called better: (at any look, at the first look). Several claims are corrected as if equal.
+    `either`: also count a call of worse, for the false alarms when nothing changed.
 
     Decided by the exact p that `read` uses. A normal approximation in its place overstated the chance by up to 9 points
     (review of 24 Dec 2026)."""
@@ -190,7 +195,7 @@ def simulate(d, gain, alike, runs, rng, claims=1):
                 u = rng.random()
                 sums[g] += (u < (differ + shift[g]) / 2) - (u > 1 - (differ - shift[g]) / 2)
             done = n
-            if any(sums) and sign_flip_p([[s] for s in sums], 1) < p:
+            if any(sums) and (either or sum(sums) > 0) and sign_flip_p([[s] for s in sums], 1) < p:
                 any_look += 1
                 first += look == 0
                 break
@@ -219,7 +224,7 @@ def plan(d, runs=4000):
     if 2 / 2 ** d["groups"] >= strictest:
         raise Stop(f"{d['groups']} groups can never give a p under {strictest:.3f}, whatever happens. Use more groups: 12 at the "
                    "very least, 30 or more for a sound interval.")
-    false_alarms = simulate(d, 0.0, ALIKE[0], 2 * runs, rng)[0]
+    false_alarms = simulate(d, 0.0, ALIKE[0], 2 * runs, rng, either=True)[0]
     if false_alarms > FALSE_ALARMS:
         raise Stop(f"With these looks {false_alarms:.1%} false alarms are to be expected when nothing changed, not 5 %. Looking more than "
                    "once needs stricter limits: for example p 0.02 at 100 items and 0.042 at 160, or one look with p 0.05.")

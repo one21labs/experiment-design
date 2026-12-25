@@ -46,7 +46,8 @@ Go through these before starting a long run:
   machine going while the first look is graded; stop it when that settles the matter. An unplanned look is not allowed.
 - A first look that passes, but that one or two other grades would undo, is not firm. Take the second look too and require both to pass,
   and write that down before any grade of the second look exists. It can only make a false pass rarer.
-- Stop a side comparison for being hopeless whenever you like: that can never pass something wrongly. Stopping it because
+- Stop a side comparison for being hopeless whenever you like, but leave it in the design: a `better` claim that is taken out
+  afterwards makes the correction for the others lighter, and one of them can then pass wrongly. Stopping it because
   it looks good can.
 - Take times on a small quiet part; the rest of the items may run beside other work.
 - Sort misses by cause from what was recorded, before running anything to find causes.
@@ -78,10 +79,14 @@ of day could matter, let the versions take turns instead of running one after th
 ## 6. Read and report
 
 - `C read design.json grades.jsonl --look N` gives BETTER, WORSE, NO WORSE or NOT PROVEN. Use its word.
+  BETTER means more than nothing. Whether the gain reaches the smallest one worth having is read from the lower end of the
+  interval: say which of the two the test showed.
 - A side measure that only had to be "no worse" is not shown to be better, however good its totals look: say "not worse".
 - When versions differ in two things at once, the gain belongs to both together.
 - Give the difference with its interval, not only the totals. "Not proven" is not "no difference": name what it could still be.
-- It says whether doubtful grades could change the verdict. If not, no person is needed. If so, a person settles those,
+- It says whether doubtful grades could change the verdict. If not, no person is needed for those. A fault both judges share
+  (they saw the versions side by side; the plants were easy) leaves no doubtful grade: `read` says how few agreed grades would
+  undo the result, and when that is a handful, say "rests on the judges". If so, a person settles those,
   blind, a few at a time: add each as a line with judge `person`, read again, and stop when the verdict holds. Add 5 grades drawn at random from the rest: picked cases say nothing about how
   often the judges are right.
 - Groups of items or measures picked after seeing the grades are ideas for the next test, not results of this one.

@@ -52,8 +52,8 @@ of a person (judge `person`) have the same form and are needed only for split or
 - Interval: cluster-robust, t on groups - 1. Each end is also at least as far out as the exact limit for rare events on its side (Clopper and
   Pearson): the lower end for the losses seen, the upper end for the wins seen; with no event that is 1 - 0.025^(1/items). Without it a loss as
   large as the margin passed as NO WORSE in 10 % of cases when few answers differed; with it 1 to 4 % (aim 2.5 %; simulated at 100 to 400 items).
-  That limit takes the items of a group as unrelated. When hardly any answer differs and items of a group are alike, read the interval as
-  wider: no difference in 160 items of 47 groups proves 2.3 %, 3.1 % with likeness 0.15, 7.5 % when the items of a group always agree.
+  In the no-event limit items that share a group count for less: as items / (1 + (items per group - 1) * 0.15). No difference in 160 items
+  of 47 groups proves 3.1 % (2.3 % if all were unrelated; 7.5 % if the items of a group always agreed, which no data can rule out).
 - False BETTER or WORSE with planned looks: 3 to 4 %, simulated at 100 and 160 items for items that are unrelated. `plan` checks this for your
   looks. `plan` also simulates how often NO WORSE and the limit on bad answers pass when nothing changed, with the interval `read` uses.
 - What p assumes: when nothing changed, a group is as likely to gain as to lose by the same amount. Many groups with a small gain against a few
