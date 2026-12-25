@@ -1,0 +1,77 @@
+---
+name: compare
+description: Use when planning, running or reading a test that compares versions of something - AI models, prompts, search or program settings, tools, methods - or when a claim such as "B is better", "no difference" or "just as good" rests on a score. Covers what to test and what to leave out, how many items, tuning against held-out sets, checking AI judges, stopping early, and what the numbers allow you to say. For the worth of a Claude Code skill use bench; for a person picking between outputs use a blind side-by-side page.
+---
+
+# Compare
+
+A test is worth its time when its result changes what happens next. The script does the arithmetic and refuses what cannot
+work; you decide what to ask. `C` below is `python "${CLAUDE_PLUGIN_ROOT}/scripts/compare.py"` (Python 3.9+, no packages, no
+model calls). File formats, with an example to copy: [files.md](references/files.md).
+
+## 1. Decide what the test must settle
+
+- Write each decision as "if shown, we do X; if not, we do Y". Same action both ways: leave the comparison out.
+- Look first for the answer in earlier results and published work. Test only what is still open.
+- Set, before any result: the smallest gain worth having, the largest loss you would accept, and how many more *bad* results
+  (confident errors, crashes) are allowed. A new version can win on good answers and still be unacceptable.
+- "Is the cheap one good enough?" is a `no worse` claim with a margin. "No significant difference" never proves it.
+- Several options and no favourite: screen them on the tuning items, then take one or two to the held-out test.
+
+## 2. Choose the items
+
+- **What was used to choose or tune a version cannot also judge it.** Take the final test's items from other groups
+  (documents, repos, customers), not only other questions from the same ones.
+- Items that share a source are alike, and the script counts groups. Twenty documents with 2 questions each beat four with 10.
+- More items beat repeated runs. Repeat a version only to learn how much chance alone changes.
+- Whoever writes the items sees neither the versions nor their results. A second reader answers each item from the source
+  before seeing the expected answer, and drops or repairs what is unclear.
+- Include cases where the right behaviour is to decline, with a limit on made-up answers. None in 6 still allows 39 %; none
+  in 40, 7 %.
+
+## 3. Plan, get it attacked, freeze
+
+- Write `design.json`, run `C plan design.json`. It shows the chance of proving a real gain, false alarms and machine time,
+  and refuses a design that cannot work. "Too small" means more groups or a larger effect, not a softer limit.
+- Before a run of more than an hour, or when you made one of the versions: a separate reviewer gets the design and the
+  question, not your view, and is asked how your version could lose and whether that can really happen.
+- Commit the design. After the first grade is seen it does not change; a change means new items.
+
+## 4. Halve the time without weakening the result
+
+Go through these before starting a long run:
+- Reuse answers and results that already exist and were made the same way.
+- Drop comparisons whose likely outcome is "not proven" at any size you can afford (`plan` shows this for `no worse`).
+- Plan two looks with stricter limits (p 0.02 at 100 items, then 0.042 at 160, costs 0 to 2 points of power). Keep the
+  machine going while the first look is graded; stop it when that settles the matter. An unplanned look is not allowed.
+- Stop a side comparison for being hopeless whenever you like: that can never pass something wrongly. Stopping it because
+  it looks good can.
+- Take times on a small quiet part; the rest of the items may run beside other work.
+- Sort misses by cause from what was recorded, before running anything to find causes.
+- Pilot 2 or 3 items of the slowest version and read the raw output before the full run.
+
+**Factorial designs** (several factors at once) pay when a run is cheap and scored by program, such as search settings over
+hundreds of queries. With graded answers, proving that two factors work together needs about four times the items of a single
+factor's effect of the same size, so test the one or two factors that carry a decision instead. Say which effects a fraction
+mixes together before reading it.
+
+## 5. Judge
+
+- Check by program wherever an answer can be checked by program. A judge only for the rest.
+- One layout for all versions, neutral ids, shuffled. Strip whatever tells versions apart: notes, warnings, names.
+- **Test the judge with planted answers in the same packs**: 24 real good ones and 24 with one thing changed (number, unit,
+  at least/at most, a dropped condition, the neighbouring row). `C judges` passes a judge with at most 3 misses on either
+  side. If one fails, repair the instructions; do not draw judges until one passes.
+- Two judges, preferably of different model families and not the family being tested. A third settles splits, which still
+  count as doubtful.
+- An answer that never came is graded as not good. It is not left out.
+
+## 6. Read and report
+
+- `C read design.json grades.jsonl --look N` gives BETTER, WORSE, NO WORSE or NOT PROVEN. Use its word.
+- Give the difference with its interval, not only the totals. "Not proven" is not "no difference": name what it could still be.
+- It says whether doubtful grades could change the verdict. If not, no person is needed. If so, a person settles only those,
+  blind, and stops when the verdict is fixed. Add 5 grades drawn at random from the rest: picked cases say nothing about how
+  often the judges are right.
+- Say what the test cannot show: one kind of source, items written by a model, judges of one family.
+- File the design, the grades and one line of result where the next person looks before testing again.
