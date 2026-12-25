@@ -73,7 +73,8 @@ of day could matter, let the versions take turns instead of running one after th
   `bad`: a judge who calls wrong answers "partly" hides a rise in bad answers. `C judges design.json plants.jsonl
   plant-grades.jsonl` passes a judge with at most 3
   misses of each kind. Let someone outside the judges' model family check the good plants first: answers one family agreed on can be
-  arguable, and then a strict judge fails for being right. If one fails, repair the instructions; do not draw judges until one passes. The bar is
+  arguable, and then a strict judge fails for being right. If one fails, repair the instructions; do not draw judges until one passes.
+  Instructions repaired against a set of plants have learned that set: plant new ones for the check that counts. The bar is
   coarse: a judge who misses 1 in 10 still passes in 6 of 10 tries. When grading in batches, put a share of the plants in each.
 - Before using AI judges' grades, check in their records that the whole pack reached them and that they opened no other file.
   For a judge run through a command-line program: count the tokens it read and the items it graded (some programs cut a long prompt
@@ -94,7 +95,8 @@ of day could matter, let the versions take turns instead of running one after th
 - BETTER means more than nothing. Whether the gain reaches the smallest one worth having is read from the lower end of the
   interval: say which of the two the test showed.
 - A design that is not frozen or judges that were not checked get no result. `--trial` shows the numbers marked TRIAL ONLY,
-  for finding out what is wrong; a trial is not reported and nothing is done on it.
+  for finding out what is wrong; a trial is not reported and nothing is done on it. A figure worked out by hand in place
+  of a refused reading is no result either.
 - A side measure that only had to be "no worse" is not shown to be better, however good its totals look: say "not worse".
 - When versions differ in two things at once, the gain belongs to both together.
 - Give the difference with its interval, not only the totals. "Not proven" is not "no difference": name what it could still be.

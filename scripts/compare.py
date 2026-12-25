@@ -627,7 +627,8 @@ def read(d, rows, look=None, trial=()):
             r["next"] = ("have a person settle the doubtful grades, blind, a few at a time (judge \"person\"), and read again; act only on "
                          "a verdict that holds")
         else:
-            r["next"] = x["if_shown"] if shown else x["if_not_shown"] if last else f"go on to look {look + 1}"
+            stop = last or (now == "WORSE" and r["firm"])  # shown worse at an early look: the matter is settled, the other way
+            r["next"] = x["if_shown"] if shown else x["if_not_shown"] if stop else f"go on to look {look + 1}"
         out["comparisons"].append(r)
     return out
 

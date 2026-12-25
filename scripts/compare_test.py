@@ -563,6 +563,11 @@ class Frozen(unittest.TestCase):
 class OutsideReviewOfTheSafeguards(unittest.TestCase):
     """Faults that reviewers of other model families (GPT and Grok, 24 Dec 2026) found in the safeguards themselves."""
 
+    def test_a_version_shown_worse_at_the_first_look_is_not_sent_on_to_the_second(self):
+        # Grok: a firm WORSE at look 1 read "go on to look 2", and a later look could then reverse it outside the planned error rate
+        r = one(grades([("right", "not found")] * 40 + [("right", "right")] * 60), look=1)
+        self.assertEqual((r["verdict"], r["next"]), ("WORSE", design()["comparisons"][0]["if_not_shown"]))
+
     def test_a_trial_stays_a_trial_when_nothing_is_wrong(self):
         with tempfile.TemporaryDirectory() as t:
             d, g, plants, marks = frozen_test(t)
