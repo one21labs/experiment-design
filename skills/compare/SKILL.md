@@ -44,6 +44,8 @@ Go through these before starting a long run:
 - Drop comparisons whose likely outcome is "not proven" at any size you can afford (`plan` shows this for `no worse`).
 - Plan two looks with stricter limits (p 0.02 at 100 items, then 0.042 at 160, costs 0 to 2 points of power). Keep the
   machine going while the first look is graded; stop it when that settles the matter. An unplanned look is not allowed.
+- A first look that passes, but that one or two other grades would undo, is not firm. Take the second look too and require both to pass,
+  and write that down before any grade of the second look exists. It can only make a false pass rarer.
 - Stop a side comparison for being hopeless whenever you like: that can never pass something wrongly. Stopping it because
   it looks good can.
 - Take times on a small quiet part; the rest of the items may run beside other work.
@@ -62,17 +64,22 @@ of day could matter, let the versions take turns instead of running one after th
 - One layout for all versions, neutral ids, shuffled. Strip whatever tells versions apart: notes, warnings, names.
 - **Test the judge with planted answers in the same packs**: 24 real good ones and 24 with one thing changed (number, unit,
   at least/at most, a dropped condition, the neighbouring row). `C judges` passes a judge with at most 3 misses on either
-  side. If one fails, repair the instructions; do not draw judges until one passes. The bar is
+  side. Let someone outside the judges' model family check the good plants first: answers one family agreed on can be
+  arguable, and then a strict judge fails for being right. If one fails, repair the instructions; do not draw judges until one passes. The bar is
   coarse: a judge who misses 1 in 10 still passes in 6 of 10 tries. When grading in batches, put a share of the plants in each.
 - Before using AI judges' grades, check in their records that the whole pack reached them and that they opened no other file.
+  For a judge run through a command-line program: count the tokens it read and the items it graded (some programs cut a long prompt
+  without a word: send smaller pieces), and switch off the user's own rules, skills and connections, which it may load and send along.
 - Two judges, preferably of different model families and not the family being tested. A third (the referee) grades the splits;
   these still count as doubtful until a person settles them.
 - When the version itself gave no answer, grade it as not good; leaving it out flatters it. When the test equipment failed,
-  run that item again.
+  run that item again. Settle which is which, in writing, before the grades are read.
 
 ## 6. Read and report
 
 - `C read design.json grades.jsonl --look N` gives BETTER, WORSE, NO WORSE or NOT PROVEN. Use its word.
+- A side measure that only had to be "no worse" is not shown to be better, however good its totals look: say "not worse".
+- When versions differ in two things at once, the gain belongs to both together.
 - Give the difference with its interval, not only the totals. "Not proven" is not "no difference": name what it could still be.
 - It says whether doubtful grades could change the verdict. If not, no person is needed. If so, a person settles those,
   blind, a few at a time: add each as a line with judge `person`, read again, and stop when the verdict holds. Add 5 grades drawn at random from the rest: picked cases say nothing about how
