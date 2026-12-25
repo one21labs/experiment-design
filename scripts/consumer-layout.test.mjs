@@ -1,5 +1,5 @@
 /*
- * consumer-layout.test.mjs — proves skill-measure runs AS AN INSTALLED PLUGIN would (#170 M2/M6):
+ * consumer-layout.test.mjs — proves experiment-design runs AS AN INSTALLED PLUGIN would (#170 M2/M6):
  * copy scripts/ into a temp dir shaped like the plugin cache, build a synthetic graded benchmark,
  * and run bench_verdict.py from an UNRELATED working directory with NO model CLI on PATH (the offline
  * --cache path). Pins cwd-independence + self-containment (lib imports resolve via the script's own

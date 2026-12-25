@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Execution substrate adapters for skill-measure (ADR 0055).
+"""Execution substrate adapters for experiment-design (ADR 0055).
 
 The bench layer (arms, blind grading, prosecutor, cross-family judge, cost gate, pre-registration)
 is the in-repo asset. GENERATION — running each prompt under each arm — is rented: promptfoo drives
@@ -35,7 +35,7 @@ def build_promptfoo_config(prompts, providers):
     through our own CLI calls; promptfoo owns the matrix, not the model. prompt_id rides in vars so
     it is echoed back per result row (robust across promptfoo versions). Pure (no fs)."""
     return {
-        "description": "skill-measure generation matrix",
+        "description": "experiment-design generation matrix",
         "prompts": ["{{text}}"],
         "providers": [{"id": "exec: " + p["exec"], "label": p["name"]} for p in providers],
         "tests": [{"vars": {"text": t, "prompt_id": i}} for i, t in enumerate(prompts)],

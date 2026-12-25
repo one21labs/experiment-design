@@ -25,10 +25,10 @@ Complementary, not alternatives:
 |-------|-------|---------|
 | Pressure testing | eval authoring (below; method from obra/superpowers) | Can the agent rationalize its way around the skill under pressure? |
 | Paired benchmark | `/bench skill` (native), or Anthropic skill-creator's harness (delegated — ADR 0013) | Does the skill measurably beat the no-skill baseline? |
-| Cost verdict | the skill-measure plugin's `scripts/eval_verdict.py` | Does the delta justify the skill's chars? |
+| Cost verdict | the experiment-design plugin's `scripts/eval_verdict.py` | Does the delta justify the skill's chars? |
 
 Execution runs natively (`/bench skill`) or DELEGATED to skill-creator's benchmark mode (paired
-arms, graded assertions, token/time stats). Either way skill-measure adds what upstream lacks:
+arms, graded assertions, token/time stats). Either way experiment-design adds what upstream lacks:
 the cost-per-benefit verdict with a confidence interval.
 
 `/bench skill` takes its own eval list (`[{id, task, expectations[]}]`) or the `evals/evals.json`

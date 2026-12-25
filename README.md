@@ -1,12 +1,11 @@
-# skill-measure
+# experiment-design
 
-A public hermetic pipeline for measuring YOUR OWN skill's value — packaged so any skill author
-can measure their own skill. Built for Claude Code: it drives the `claude` CLI and optional
-grok/copilot judges.
+Design and read experiments: is one version better than another (`/compare`), and is a skill worth its context cost (`/bench`)? Built for Claude Code.
+The plugin was called `skill-measure` until December 2026; the GitHub repository keeps that name.
 
 ```
 /plugin marketplace add one21labs/skill-measure
-/plugin install skill-measure@skill-measure
+/plugin install experiment-design@experiment-design
 ```
 
 **Claude desktop app:** open Customize, select Plugins, select Add, select Add marketplace, enter

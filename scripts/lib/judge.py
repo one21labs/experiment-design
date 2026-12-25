@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pluggable judge backends for skill-measure — the cross-family judge substrate (ADR 0055).
+"""Pluggable judge backends for experiment-design — the cross-family judge substrate (ADR 0055).
 
 A Judge takes a text prompt + JSON schema and returns a validated object. Swapping the grader
 measures self-preference bias directly (the #172 prototype changed the verdict — findings table in
@@ -152,7 +152,7 @@ class GrokJudge(_CostTracking):
 
     def __init__(self, bin=None, timeout=300):
         # Portable resolution: explicit arg, then $GROK_BIN, then PATH, then the default installer
-        # location. Works when skill-measure is installed as a plugin on any machine.
+        # location. Works when experiment-design is installed as a plugin on any machine.
         self.bin = (bin or os.environ.get("GROK_BIN") or shutil.which("grok")
                     or os.path.expanduser("~/.grok/bin/grok"))
         self.timeout = timeout
