@@ -78,15 +78,32 @@ def build_env(effort="medium"):
     return env
 
 
+def instructions_above(folder):
+    """The first CLAUDE.md or CLAUDE.local.md at or above `folder`, else None: the files the CLI
+    loads by walking up from its working directory."""
+    d = os.path.realpath(folder)
+    for up in (d, *map(str, Path(d).parents)):
+        for name in ("CLAUDE.md", "CLAUDE.local.md"):
+            if os.path.exists(os.path.join(up, name)):
+                return os.path.join(up, name)
+    return None
+
+
 def neutral_cwd(outdir):
     """An empty scratch cwd OUTSIDE the repo checkout (see module docstring), named after outdir.
 
     Built under the system temp dir, never under outdir: every caller passes its outputs dir,
     which lives inside the checkout, so the old `<outdir>/cwd` auto-discovered this repo's
     CLAUDE.md into every arm (measured 2026-10-12: a bare call under benchmarks/ quoted its
-    heading). The precondition is enforced here rather than trusted to each caller."""
-    cwd = tempfile.mkdtemp(prefix=f"neutral-cwd-{Path(outdir).name}-")
-    return cwd
+    heading). The precondition is enforced here rather than trusted to each caller: a temp dir
+    that was itself moved below a project's instructions ($TMPDIR, or TEMP on Windows) raises."""
+    found = instructions_above(tempfile.gettempdir())
+    if found:
+        raise RuntimeError(
+            f"the temp dir {tempfile.gettempdir()} is below {found}, which every arm would load, "
+            f"the bare one too. Set TMPDIR (TEMP on Windows) to a folder with no CLAUDE.md "
+            f"above it, and run again")
+    return tempfile.mkdtemp(prefix=f"neutral-cwd-{Path(outdir).name}-")
 
 
 def fresh_copy(src, tag=None):
@@ -94,22 +111,46 @@ def fresh_copy(src, tag=None):
     no cell ever sees another cell's writes. Caller removes it (shutil.rmtree) after capture.
 
     The dir name is neutral: a cell tag in it (cell-S1-C-r1-...) told a subject with a cwd
-    which arm it was in. `tag` is ignored, kept only so frozen benchmark callers still run."""
+    which arm it was in. `tag` is ignored, kept only so frozen benchmark callers still run.
+
+    A link that leads out of the copy is refused (ValueError): a cell writing through it changed
+    the source, and with it what every later cell reads."""
     workdir = tempfile.mkdtemp(prefix="cell-")
     shutil.rmtree(workdir)
     shutil.copytree(src, workdir, symlinks=True)
+    root = os.path.realpath(workdir)
+    for folder, dirs, files in os.walk(workdir):
+        for p in (os.path.join(folder, n) for n in dirs + files):
+            if os.path.islink(p) and not os.path.realpath(p).startswith(root + os.sep):
+                link, target = os.path.relpath(p, workdir), os.readlink(p)
+                shutil.rmtree(workdir, ignore_errors=True)
+                raise ValueError(
+                    f"{src}: the link {link} -> {target} leads out of the bundle, so cells would "
+                    f"share that file. Replace it with a copy, or with a relative link to a file "
+                    f"inside the bundle")
     return workdir
 
 
-def capture_artifacts(workdir, src, pattern="*.md", limit=20000):
+def capture_artifacts(workdir, src, pattern="*.md", limit=None):
     """Every file matching pattern that the CELL created (absent from the source bundle).
     The #185 armd lesson: capture for EVERY arm, and never sweep pre-existing corpus files —
-    an arm-skewed capture grades as quality when it is infrastructure (#191)."""
+    an arm-skewed capture grades as quality when it is infrastructure (#191).
+
+    The text is what the cell wrote: whole, with its own line ends. A file that is not UTF-8
+    raises ValueError (record an ERROR cell); one longer than `limit` characters, when a caller
+    sets one, ends in a line that says so."""
     out = {}
     for p in Path(workdir).rglob(pattern):
         rel = str(p.relative_to(workdir))
-        if not (Path(src) / rel).exists():
-            out[rel] = p.read_text(encoding="utf-8", errors="replace")[:limit]
+        if not (Path(src) / rel).exists() and p.is_file():
+            try:
+                text = p.read_bytes().decode("utf-8")
+            except UnicodeDecodeError as e:
+                raise ValueError(f"artifact {rel} is not UTF-8 (byte offset {e.start}): it cannot "
+                                 f"be graded as written") from e
+            if limit is not None and len(text) > limit:
+                text = text[:limit] + f"\n[cut at {limit} of {len(text)} characters by the harness]"
+            out[rel] = text
     return out
 
 
@@ -137,7 +178,14 @@ def _invoke_claude(prompt, model, env, cwd, timeout, run=subprocess.run, allow=(
     if unknown:
         raise ValueError(f"allow names not in deny list: {sorted(unknown)}")
     deny = [t for t in CLAUDE_DENY_TOOLS if t not in set(allow)]
-    cmd = ["claude", "-p", "--model", model, "--output-format", "json",
+    # Resolved on the call's own PATH, as POSIX exec does: Windows searches the PARENT's PATH for a
+    # bare name, so an arm could run another claude than the judge did.
+    exe = shutil.which("claude", path=(env or {}).get("PATH")) or "claude"
+    if exe.lower().endswith((".cmd", ".bat")) and any(c in a for a in extra_args for c in "\r\n%"):
+        raise ValueError(f"{exe} is a batch file: cmd.exe would cut or change an extra argument "
+                         f"that holds a line break or a %. Install the native claude.exe, or pass "
+                         f"that text as a file (--append-system-prompt-file)")
+    cmd = [exe, "-p", "--model", model, "--output-format", "json",
            "--disallowedTools", *deny, *extra_args]
     started = datetime.now(timezone.utc)
     start = time.monotonic()
@@ -151,21 +199,36 @@ def _invoke_claude(prompt, model, env, cwd, timeout, run=subprocess.run, allow=(
                            "end": datetime.now(timezone.utc).isoformat()},
         }
 
+    # Bytes both ways, as in substrate.NativeSubstrate: text mode rewrites "\n" on Windows, and a
+    # byte that is not UTF-8 raised out of the run (or, on Windows, emptied the stream).
     try:
-        proc = run(usage_guard.streaming(cmd), input=prompt, capture_output=True, text=True,
-                   encoding="utf-8", env=env, cwd=cwd, timeout=timeout)
+        proc = run(usage_guard.streaming(cmd), input=prompt.encode("utf-8"), capture_output=True,
+                   env=env, cwd=cwd, timeout=timeout)
+        stdout = usage_guard.text_of(proc.stdout, errors="strict")
     except subprocess.TimeoutExpired:
         return result("", None, f"timeout after {timeout}s")
-    envelope, info = usage_guard.parse_stream(proc.stdout)
+    except UnicodeEncodeError as e:
+        return result("", None, f"prompt cannot be sent as UTF-8 ({e.reason}, character "
+                                f"{e.start}): claude not run")
+    except UnicodeDecodeError as e:
+        return result("", None, f"reply is not UTF-8 (byte offset {e.start})")
+    except (OSError, ValueError) as e:  # ValueError: a NUL in an argument
+        return result("", None, f"claude did not launch: {e}")
+    stderr = usage_guard.text_of(proc.stderr)  # only quoted below
+    envelope, info = usage_guard.parse_stream(stdout)
     verdict = (gate or usage_guard.GATE).observe(info)
-    if proc.returncode != 0 or envelope is None:
-        out = result("", None, f"nonzero exit {proc.returncode}: {(proc.stderr or '')[-2000:]}"
+    failed = usage_guard.envelope_error(envelope) if envelope is not None else None
+    if envelope is not None and not failed and not isinstance(envelope.get("result"), str):
+        failed = "the result holds no reply text"
+    if proc.returncode != 0 or envelope is None or failed:
+        out = result("", envelope if proc.returncode == 0 else None,
+                     f"nonzero exit {proc.returncode}: {stderr[-2000:]}"
                      if proc.returncode != 0 else
-                     f"json parse failure: no result event; stdout_tail={(proc.stdout or '')[-500:]!r}")
+                     f"exit 0, but {failed}: {str(envelope.get('result'))[-500:]}" if failed else
+                     f"json parse failure: no result event; stdout_tail={stdout[-500:]!r}")
         out["usage_limited"] = bool(verdict and verdict["pause"] and "REJECTED" in verdict["why"])
         return out
-    text = envelope.get("result") if isinstance(envelope, dict) else None
-    return result(text or "", envelope, None)
+    return result(envelope["result"], envelope, None)
 
 
 def do_call(prompt, model, env, cwd, timeout=DEFAULT_TIMEOUT_S, run=subprocess.run,

@@ -35,8 +35,9 @@ class TestSubstrate(unittest.TestCase):
         self.assertEqual(rows[0]["output"], "plain")
 
     def test_unwrap_cli_output(self):
-        self.assertEqual(sub.unwrap_cli_output('{"text": "hello"}'), "hello")      # grok envelope
-        self.assertEqual(sub.unwrap_cli_output('{"result": "hi"}'), "hi")          # claude envelope
+        asked = ["claude", "-p", "--output-format", "json"]
+        self.assertEqual(sub.unwrap_cli_output('{"text": "hello"}', asked), "hello")  # grok envelope
+        self.assertEqual(sub.unwrap_cli_output('{"result": "hi"}', asked), "hi")   # claude envelope
         self.assertEqual(sub.unwrap_cli_output("plain text"), "plain text")        # not JSON -> raw
         self.assertEqual(sub.unwrap_cli_output(""), "")                            # empty
         self.assertEqual(sub.unwrap_cli_output(None), "")                          # None -> ""
@@ -46,7 +47,8 @@ class TestSubstrate(unittest.TestCase):
         obj = {"results": {"results": [
             {"provider": {"label": "with"}, "vars": {"prompt_id": 0},
              "response": {"output": '{"text": "the answer"}'}}]}}
-        self.assertEqual(sub.parse_promptfoo_output(obj)[0]["output"], "the answer")
+        self.assertEqual(sub.parse_promptfoo_output(
+            obj, {"with": ["grok", "--output-format", "json"]})[0]["output"], "the answer")
 
     def test_a_failed_promptfoo_call_is_an_error_row_not_an_empty_output(self):
         # Round 4: each of these became {'output': ''} with no error and was graded as quality 0.
@@ -185,13 +187,6 @@ class TestNativeSubstrate(unittest.TestCase):
         # be inside them.
         self.assertLessEqual(len(r["error"]), 200)
 
-    def test_output_line_ends_are_normalised_as_text_mode_did(self):
-        # Bytes mode must not change what a valid UTF-8 reply looked like in text mode:
-        # "\r\n" and a lone "\r" both come back as "\n".
-        r = self._run("sys.stdout.buffer.write(b'a\\r\\nb\\rc\\n\\r\\nd')")
-        self.assertEqual(r["output"], "a\nb\nc\n\nd")
-        self.assertNotIn("error", r)
-
     def test_non_utf8_stderr_of_a_failed_call_is_quoted_not_a_crash(self):
         # stderr is only quoted in the error message, so a bad byte there is replaced.
         r = self._run("sys.stderr.buffer.write(b'boom \\xff end'); sys.exit(1)")
@@ -284,6 +279,106 @@ class TestNativeSubstrate(unittest.TestCase):
                 "PATH": os.environ["PATH"]}
         self.assertEqual([k for k in sorted(kept) if k not in env], [])  # each is present
         self.assertEqual([k for k in sorted(kept) if env.get(k) != kept[k]], [])  # and unchanged
+
+
+class TestReplyIsWhatTheArmWrote(unittest.TestCase):
+    """Outside review, December 2026: a reply was altered, or a failed call read as a reply."""
+    _run = TestNativeSubstrate._run
+
+    def test_a_plain_reply_keeps_its_spaces_and_line_ends(self):
+        # The indentation of a code reply's first line was stripped and "\r\n" became "\n", so a
+        # check was handed other text than the arm wrote. Only the one line end that printing
+        # adds is taken off.
+        for wrote, want in ((b"    return x\n", "    return x"), (b" A\r\nB\rC\n", " A\r\nB\rC"),
+                            (b"x\r\n", "x"), (b"x\n\n", "x\n"), (b"x", "x")):
+            with self.subTest(wrote=wrote):
+                r = self._run("sys.stdout.buffer.write(%r)" % wrote)
+                self.assertEqual(r["output"], want)
+                self.assertNotIn("error", r)
+
+    def test_a_json_reply_is_not_mistaken_for_a_cli_envelope(self):
+        # Asked for a JSON document, an arm answered one with a "result" key: only that key's
+        # value was graded.
+        for doc in ('{"result": "PASS", "other": "required"}', '{"text": "a", "lang": "en"}'):
+            with self.subTest(doc=doc):
+                self.assertEqual(self._run("sys.stdout.write(%r)" % doc)["output"], doc)
+
+    def test_an_envelope_is_read_when_the_arm_asked_for_one_or_it_is_marked(self):
+        asked = ["claude", "-p", "--output-format", "json"]
+        self.assertEqual(sub.unwrap_cli_output('{"text": "hi"}', asked), "hi")
+        self.assertEqual(sub.unwrap_cli_output('{"text": "hi"}', ["x", "--output-format=json"]), "hi")
+        self.assertEqual(sub.unwrap_cli_output('{"type": "result", "result": "hi"}'), "hi")
+        self.assertEqual(sub.unwrap_cli_output('{"modelUsage": {}, "text": "hi"}'), "hi")
+
+    def test_an_empty_reply_in_an_envelope_is_empty_not_the_envelope(self):
+        r = self._run("print('{\"type\": \"result\", \"result\": \"\", \"is_error\": false}')")
+        self.assertEqual(r["output"], "")
+        self.assertNotIn("error", r)
+
+    def test_an_envelope_that_reports_a_failure_or_holds_no_reply_is_an_error_row(self):
+        for env in ('{"type": "result", "subtype": "error_max_turns", "is_error": false}',
+                    '{"type": "result", "subtype": "success", "is_error": false}'):
+            with self.subTest(env=env):
+                self.assertIn("error", self._run("print(%r)" % env))
+
+    def test_a_promptfoo_row_holding_a_failed_envelope_is_an_error_row(self):
+        rows = sub.parse_promptfoo_output({"results": [
+            {"provider": {"label": "with"}, "vars": {"prompt_id": 0}, "success": True,
+             "response": {"output": '{"is_error": true, "result": "PASS"}'}}]})
+        self.assertIn("is_error", rows[0].get("error", ""))
+
+    def test_no_arm_sees_a_file_another_arm_wrote(self):
+        # Every arm and task shared one working directory for the whole run.
+        write = _stub("open('marker', 'w').write('x'); print(sorted(os.listdir('.')))")
+        look = _stub("print(sorted(os.listdir('.')))")
+        for a in (write, look):
+            self.addCleanup(shutil.rmtree, os.path.dirname(a[1]), ignore_errors=True)
+        rows = sub.NativeSubstrate(workers=1).run(
+            ["p"], [{"name": "with", "cmd": write}, {"name": "without", "cmd": look}])
+        self.assertEqual({r["arm"]: r["output"] for r in rows},
+                         {"with": "['marker']", "without": "[]"})
+
+    def test_a_nul_in_an_argument_is_an_error_row_not_a_crash(self):
+        self.assertIn("error", self._run("print('x')", prompt="A\0B"))
+
+
+class TestPromptfooFiles(unittest.TestCase):
+    """promptfoo reads and writes UTF-8; the platform encoding garbled a reply on Windows."""
+
+    def _run(self, write_result):
+        from unittest import mock
+        d = tempfile.mkdtemp(prefix="pf-test-")
+        self.addCleanup(shutil.rmtree, d, ignore_errors=True)
+
+        def fake(cmd, **kw):
+            write_result(cmd[cmd.index("-o") + 1])
+            return mock.Mock(returncode=0, stdout=b"", stderr=b"boom \xff")
+        with mock.patch.object(sub.subprocess, "run", fake):
+            rows = sub.PromptfooSubstrate().run(["caf\u00e9 \u201d"],
+                                                [{"name": "with", "cmd": ["x", "\u201d"]}], workdir=d)
+        return d, rows
+
+    def test_a_utf8_result_file_comes_back_intact(self):
+        def write(path):
+            with open(path, "wb") as f:
+                f.write('{"results": [{"provider": {"label": "with"}, "vars": {"prompt_id": 0}, '
+                        '"response": {"output": "caf\u00e9 \u201d"}}]}'.encode("utf-8"))
+        d, rows = self._run(write)
+        self.assertEqual(rows[0]["output"], "caf\u00e9 \u201d")
+        with open(os.path.join(d, "arm_with.sh"), "rb") as f:
+            shim = f.read()
+        self.assertNotIn(b"\r", shim)                         # bash reads "\r" as part of a word
+        self.assertIn("\u201d".encode("utf-8"), shim)
+
+    def test_a_result_file_that_is_missing_or_unreadable_is_error_rows_not_a_crash(self):
+        # The generations are paid for by then, and so are the earlier repetitions.
+        def garbage(path):
+            with open(path, "wb") as f:
+                f.write(b'{"results": "\xff')
+        for write in (garbage, lambda path: None):
+            _, rows = self._run(write)
+            self.assertEqual([(r["prompt_id"], r["arm"]) for r in rows], [(0, "with")])
+            self.assertIn("promptfoo", rows[0]["error"])
 
 
 if __name__ == "__main__":

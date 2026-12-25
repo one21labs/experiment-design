@@ -10,8 +10,13 @@ grading rubric, prosecutor, verdict math, cost) are tested scripts; your job is 
 measure and interpret the KEEP/CUT verdict. Invoke a subcommand explicitly.
 
 `python3` in the commands below is `python` where there is no `python3`, as on Windows (Python
-3.9+). `verdict` and `skill` run on Windows, macOS and Linux; `trigger` does not run on native
-Windows (see its section).
+3.9+). `verdict` and `skill` run on Windows, macOS and Linux; `trigger` and
+`--substrate promptfoo` do not run on native Windows (use WSL).
+
+The commands are written for Bash; on Windows, Git Bash takes them as they are. For Windows
+PowerShell 5.1, put the command on one line, write the script's full path in place of
+`${CLAUDE_PLUGIN_ROOT}/...`, and write each double quote inside a JSON argv as `\"`
+(`--with-cmd '[\"C:/bin/claude.exe\", \"-p\"]'`): it strips the bare ones, and the JSON no longer parses.
 
 ## `verdict` — re-judge existing results (no generation spend)
 
@@ -49,8 +54,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bench_skill.py" --evals <evals.json> \
   `evals/evals.json` as it is (skill-creator's schema). An expectation that can execute is
   `{text, check:[absolute argv]}`, graded by script, not the judge
   ([empirical-evals.md](references/empirical-evals.md#grading-reliability-with-a-same-family-judge-adr-0019)). Arms differ ONLY in skill loading (arm
-  symmetry) — the task is appended as the final CLI arg. Arms run from an empty temp dir, so every
-  path in `--with-cmd`/`--without-cmd` must be absolute. Both arms still see your installed
+  symmetry) — the task is appended as the final CLI arg. Arms run in an empty temp dir
+  (with `native`, one per call), so every path in `--with-cmd`/`--without-cmd` must be absolute. Both arms still see your installed
   plugins, account-synced skills and CLAUDE.md unless locked down: a credentials-only
   `CLAUDE_CONFIG_DIR`, `--disable-slash-commands --strict-mcp-config` on both arms, and the skill
   injected in the with-arm via `--append-system-prompt-file` — or the result is a confounded null.
@@ -63,7 +68,12 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bench_skill.py" --evals <evals.json> \
   `PYTHONUTF8=1` for an arm that is a Python wrapper. Windows has no `/usr/bin/env`, so set
   `CLAUDE_CONFIG_DIR` in the shell before the command instead of as an `env` prefix in each
   arm; the lock-down check reads it from there.
-- Prints a cost estimate and **refuses to spend without `--yes`** (spend guard).
+- Prints a cost estimate and **refuses to spend without `--yes`** (spend guard). It also refuses
+  before any spend when two evals share an id, or when an arm's or a check's program cannot be
+  started.
+- A check that ends in an uncaught Python exception is scored "not met" (exit 1) but named in the
+  report under `checks_that_crashed`. Read those before the verdict: the check may be at fault,
+  not the reply.
 - `--substrate` selects the generation runner; see [substrate.md](references/substrate.md).
 - `--reps` (default 3): generations per task x arm — a single pass cannot separate reliably-good
   from lucky (ADR 0058); use 1 only for a smoke run.

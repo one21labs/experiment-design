@@ -8,7 +8,10 @@ runner with `--substrate`.
 
 A zero-dependency thread pool that shells each arm command per task, passing the task as the final
 CLI argument. It unwraps a CLI JSON envelope (claude `result`, grok `text`, schema `structuredOutput`)
-to the produced text. Use it when you want the fewest moving parts and no external tooling.
+to the produced text, but only when the arm's command asks for JSON output or the JSON carries the
+CLI's own fields, so an arm whose answer is itself JSON is graded on that JSON. An envelope that
+reports an error is an excluded error row. Any other reply is graded as written, less one final
+line end. Use this runner when you want the fewest moving parts and no external tooling.
 
 ## promptfoo
 
@@ -26,10 +29,15 @@ context object as the second, so each arm is fronted by a generated shim that fo
 prompt. This is handled in the adapter; the version is pinned, and a deliberate pin bump
 re-validates the output parser (adapter tests) before the constant moves — never silent drift.
 
+The shim is a shell script, so `--substrate promptfoo` is refused on native Windows. Run it in WSL,
+or use `native`.
+
 ## Arm symmetry (both runners)
 
 Both runners execute the two arms under identical conditions; the commands themselves must differ
-only in skill loading (SKILL.md, `skill`).
+only in skill loading (SKILL.md, `skill`). `native` gives each call its own empty working directory.
+Under `promptfoo` all calls share one, so an arm that writes files can leave them for the next call:
+use `native` for those.
 
 ## Locked-down arms
 
