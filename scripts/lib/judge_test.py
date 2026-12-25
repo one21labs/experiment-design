@@ -24,6 +24,36 @@ def _probe_failing(*names):
     return probe
 
 
+NON_ASCII_PROMPT = "grade a \u2192 b, caf\u00e9"   # an arrow: not encodable in cp1252
+
+# A stub judge CLI, ASCII source. Reads and writes UTF-8 BYTES, so the test measures the pipes
+# judge.py opened and not this stub's own platform default.
+STUB_JUDGE = r'''
+import json, sys
+argv = sys.argv[1:]
+out = sys.stdout.buffer
+if "--prompt-file" in argv:                       # grok
+    with open(argv[argv.index("--prompt-file") + 1], encoding="utf-8") as f:
+        prompt = f.read()
+    reply = json.dumps({"modelUsage": {"grok-4.5": {}},
+                        "structuredOutput": {"prompt": prompt, "quote": "\u201d"}},
+                       ensure_ascii=False)
+elif "--available-tools=sql" in argv:             # copilot
+    prompt = argv[argv.index("-p") + 1]
+    answer = json.dumps({"prompt": prompt, "quote": "\u201d"}, ensure_ascii=False)
+    reply = "\n".join(json.dumps(e, ensure_ascii=False) for e in (
+        {"type": "session.auto_mode_resolved", "data": {"chosenModel": "gpt-5-mini"}},
+        {"type": "assistant.message", "data": {"content": answer}}))
+else:                                             # command: prompt on stdin
+    prompt = sys.stdin.buffer.read().decode("utf-8")
+    reply = json.dumps({"prompt": prompt, "quote": "\u201d"}, ensure_ascii=False)
+if "--bad-bytes" in argv or "--bad-bytes" in prompt:
+    out.write(b"\xff\xfe not json")
+else:
+    out.write(reply.encode("utf-8"))
+'''
+
+
 class TestJudge(unittest.TestCase):
     def test_met_map_extracts_bools_by_id(self):
         v = {"expectations": [{"id": 1, "met": True, "why": "x"}, {"id": 2, "met": False, "why": "y"}]}
@@ -386,6 +416,87 @@ class TestJudge(unittest.TestCase):
                     j.grade("prompt", {"type": "object"})
             self.assertNotIsInstance(ctx.exception, judge.JudgeUnreachable, name)
             self.assertIn("tail-marker", str(ctx.exception), name)
+
+    # --- real pipes: every judge speaks UTF-8 whatever the platform encoding is ---
+
+    def _stub_judge(self):
+        """Path of a stub judge CLI (a Python file, started as [sys.executable, stub], never by a
+        #! line). It answers in UTF-8 bytes and echoes the prompt it was handed, in the shape of
+        whichever backend's argv it sees."""
+        import tempfile
+        d = tempfile.mkdtemp(prefix="judge-stub-")
+        self.addCleanup(__import__("shutil").rmtree, d, True)
+        stub = os.path.join(d, "stub_judge.py")
+        with open(stub, "w", encoding="utf-8") as f:
+            f.write(STUB_JUDGE)
+        return stub
+
+    def _started_with_python(self, stub):
+        """Patch: the judge's own subprocess.run call (its pipes, encoding and all) starts the
+        stub with this Python in place of the backend's binary."""
+        import subprocess
+        from unittest.mock import patch
+        real = subprocess.run
+
+        def run(cmd, **kw):
+            return real([sys.executable, stub] + list(cmd[1:]), **kw)
+        return patch.object(judge.subprocess, "run", run)
+
+    def _command_judge(self, *stub_args):
+        import shlex, subprocess
+        argv = [sys.executable, self._stub_judge(), *stub_args]
+        cmd = subprocess.list2cmdline(argv) if os.name == "nt" else " ".join(map(shlex.quote, argv))
+        return judge.CommandJudge(env={"SKILL_BENCH_JUDGE_CMD": cmd,
+                                       "SKILL_BENCH_JUDGE_MODEL": "gemini-3.6-flash"})
+
+    def test_command_judge_pipes_are_utf8_both_ways(self):
+        # Windows: the reply's right curly quote (UTF-8 byte 0x9D) killed the cp1252 reader
+        # thread, stdout came back empty and every cell read "judge command reply is not JSON".
+        got = self._command_judge().grade(NON_ASCII_PROMPT, {"type": "object"})
+        self.assertEqual(got["quote"], "\u201d")
+        self.assertIn(NON_ASCII_PROMPT, got["prompt"])
+
+    def test_grok_prompt_file_and_reply_are_utf8(self):
+        # Windows: the prompt file was written in cp1252, so a task holding an arrow raised
+        # UnicodeEncodeError (not a JudgeError) after the generations were paid for.
+        j = judge.GrokJudge(bin="/usr/bin/grok")
+        with self._started_with_python(self._stub_judge()):
+            got = j.grade(NON_ASCII_PROMPT, {"type": "object"})
+        self.assertEqual(got, {"prompt": NON_ASCII_PROMPT, "quote": "\u201d"})
+
+    def test_copilot_reply_is_read_as_utf8(self):
+        j = judge.CopilotJudge(bin="/usr/bin/copilot", env={})
+        with self._started_with_python(self._stub_judge()):
+            got = j.grade(NON_ASCII_PROMPT, {"type": "object"})
+        self.assertEqual(got["quote"], "\u201d")
+        self.assertIn(NON_ASCII_PROMPT, got["prompt"])
+
+    def test_a_reply_that_is_not_utf8_is_a_judge_error_not_a_crash(self):
+        # Linux and macOS: a strict decode raised UnicodeDecodeError out of grade().
+        with self.assertRaises(judge.JudgeError) as ctx:
+            self._command_judge("--bad-bytes").grade("prompt", {"type": "object"})
+        self.assertNotIsInstance(ctx.exception, judge.JudgeUnreachable)
+        j = judge.GrokJudge(bin="/usr/bin/grok")
+        with self._started_with_python(self._stub_judge()):
+            with self.assertRaises(judge.JudgeError):
+                j.grade("prompt --bad-bytes", {"type": "object"})
+
+    def test_claude_judge_starts_the_program_found_on_the_calls_own_path(self):
+        # Windows starts a bare "claude" by searching the PARENT's PATH for claude.exe only: the
+        # call's own PATH (build_env's) was ignored and an npm claude.cmd was never launched.
+        import tempfile
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as d:
+            exe = os.path.join(d, "claude.cmd" if os.name == "nt" else "claude")
+            with open(exe, "w") as f:
+                f.write("never started: subprocess.run is stubbed\n")
+            os.chmod(exe, 0o755)
+            env = {"PATH": d, "CLAUDE_CONFIG_DIR": "x"}
+            with patch.object(judge, "build_env", lambda effort: dict(env)):
+                _, cmd, _ = self._claude_call()
+            self.assertTrue(os.path.samefile(cmd[0], exe), cmd[0])
+        _, cmd, _ = self._claude_call(bin="/nonexistent/claude")
+        self.assertEqual(cmd[0], "/nonexistent/claude")   # an explicit path is passed through
 
     def test_auto_prefers_the_adopter_configured_judge_over_a_discovered_cli(self):
         r, note = judge.resolve_judge("auto", which=_which({"grok", "claude"}),

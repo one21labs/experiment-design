@@ -528,20 +528,38 @@ class TestLoadDirAndCache(unittest.TestCase):
         self.assertIn("divergence", rep2)
         self.assertEqual(rep2["regraded"], rep1["regraded"])
 
+    def _stub_clis(self, d, stderr_line, names):
+        """Put judge CLIs that print `stderr_line` and exit 1 in <d>/bin, in the form this
+        system starts: a #!/bin/sh script, or on Windows a .cmd file and nothing without an
+        extension (shutil.which differs between Python versions on those, and none can start
+        one). -> (bindir, env): PATH is left to the caller; the home directory is `d`, because
+        build_env puts ~/.local/bin FIRST on a claude call's PATH, ahead of any stub, and that is
+        where a real claude is installed. Windows reads the home from USERPROFILE, not HOME."""
+        bindir = os.path.join(d, "bin")
+        os.makedirs(bindir)
+        for cli in names:
+            if os.name == "nt":
+                with open(os.path.join(bindir, cli + ".cmd"), "w") as f:
+                    f.write(f"@echo {stderr_line} 1>&2\n@exit /b 1\n")
+                continue
+            with open(os.path.join(bindir, cli), "w") as f:
+                f.write(f"#!/bin/sh\necho '{stderr_line}' >&2\nexit 1\n")
+            os.chmod(os.path.join(bindir, cli), 0o755)
+        env = {k: v for k, v in os.environ.items()
+               if k not in ("SKILL_BENCH_JUDGE_CMD", "GROK_BIN", "COPILOT_BIN")}
+        env["HOME"] = env["USERPROFILE"] = d
+        return bindir, env
+
     def _run_cached(self, judge_arg, cache_judge=None, drop=(), extra_map="", cells_out=None,
                     cache_file=None):
-        """bench_verdict --cache with stub grok AND claude on PATH that fail if ever called."""
+        """bench_verdict --cache with a stub of EVERY judge CLI first on PATH that fails if ever
+        called (copilot too: `auto` reaches it between grok and claude)."""
         import json, subprocess, tempfile
         with tempfile.TemporaryDirectory() as d:
             bench_dir(d, [(b, a, s, exps(m)) for b, a, s, m in GRID])
             with open(os.path.join(d, "arm_map.tsv"), "a") as f:
                 f.write(extra_map)
-            bindir = os.path.join(d, "bin")
-            os.makedirs(bindir)
-            for cli in ("grok", "claude"):
-                with open(os.path.join(bindir, cli), "w") as f:
-                    f.write("#!/bin/sh\necho live call >&2\nexit 1\n")
-                os.chmod(os.path.join(bindir, cli), 0o755)
+            bindir, env = self._stub_clis(d, "live call", ("grok", "copilot", "claude"))
             cache = cache_file or os.path.join(d, "cache.jsonl")
             with open(cache, "a") as f:
                 for b, _, _, m in ([] if cache_file else GRID):
@@ -551,8 +569,6 @@ class TestLoadDirAndCache(unittest.TestCase):
                     if cache_judge:
                         row["judge"] = cache_judge
                     f.write(json.dumps(row) + "\n")
-            env = {k: v for k, v in os.environ.items()
-                   if k not in ("SKILL_BENCH_JUDGE_CMD", "GROK_BIN", "COPILOT_BIN")}
             env["PATH"] = bindir + os.pathsep + env.get("PATH", "")
             r = subprocess.run([sys.executable, os.path.join(HERE, "bench_verdict.py"), "--dir", d,
                                 "--judge", judge_arg, "--cache", cache,
@@ -566,20 +582,15 @@ class TestLoadDirAndCache(unittest.TestCase):
         import subprocess, tempfile
         with tempfile.TemporaryDirectory() as d:
             bench_dir(d, [(b, a, s, exps(m)) for b, a, s, m in GRID])
-            bindir = os.path.join(d, "bin")
-            os.makedirs(bindir)
-            for cli in ("grok", "claude"):
-                with open(os.path.join(bindir, cli), "w") as f:
-                    f.write("#!/bin/sh\necho 'Error: Not signed in' >&2\nexit 1\n")
-                os.chmod(os.path.join(bindir, cli), 0o755)
-            env = {k: v for k, v in os.environ.items()
-                   if k not in ("SKILL_BENCH_JUDGE_CMD", "GROK_BIN", "COPILOT_BIN")}
+            bindir, env = self._stub_clis(d, "Error: Not signed in", ("grok", "claude"))
             env["PATH"] = os.pathsep.join([bindir, os.path.dirname(sys.executable), "/usr/bin", "/bin"])
-            env["HOME"] = d  # build_env prepends ~/.local/bin, where a real claude would answer
             r = subprocess.run([sys.executable, os.path.join(HERE, "bench_verdict.py"), "--dir", d,
                                 "--judge", "auto"], capture_output=True, text=True, env=env)
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("no judge answered a probe call", r.stderr)
+        for cli in ("grok", "claude"):   # each was found, started and refused: not "none found"
+            self.assertIn(f"{cli} ({cli} exit 1", r.stderr)
+        self.assertIn("Not signed in", r.stderr)
         self.assertNotIn("re-grading", r.stderr)
 
     def test_a_cache_is_never_labelled_with_a_live_backends_name(self):

@@ -39,6 +39,13 @@ GROK_TOOLS = "todo_write"
 # inflated met-rate as if it were independent.
 GENERATOR_FAMILY = "anthropic"
 
+# Every judge pipe and the prompt file are UTF-8, never the platform encoding: on Windows that is
+# cp1252, where a reply holding a right curly quote killed the reader thread (empty stdout, every
+# cell "not JSON") and a prompt holding an arrow raised UnicodeEncodeError out of grade(). Bytes
+# that are not UTF-8 become U+FFFD, so a bad reply is a JudgeError (or one odd character in a
+# `why`) and never a UnicodeError that escapes the caller's per-cell handler.
+PIPES = {"text": True, "encoding": "utf-8", "errors": "replace"}
+
 # An id this table cannot place is 'unknown', which the callers refuse.
 # Open-weight families are listed so a local model wired through `command` can be placed; `llama`
 # is matched last and not inside "ollama", so a runner's name never stands in for the model's.
@@ -160,14 +167,15 @@ class GrokJudge(_CostTracking):
         self._init_usage()
 
     def grade(self, prompt, schema):
-        with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as f:
+        with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8",
+                                         errors="replace") as f:
             f.write(prompt); pf = f.name
         try:
             try:
                 r = subprocess.run(
                     [self.bin, "--prompt-file", pf, "--output-format", "json",
                      "--json-schema", json.dumps(schema), "--tools", GROK_TOOLS],
-                    capture_output=True, text=True, timeout=self.timeout, cwd=self.cwd)
+                    capture_output=True, timeout=self.timeout, cwd=self.cwd, **PIPES)
             except subprocess.TimeoutExpired:
                 # Contract consistency: timeout is a JudgeError like every other failure mode —
                 # a caller's per-cell handler must be able to catch ONE exception type (a raw
@@ -225,9 +233,13 @@ class ClaudeJudge(_CostTracking):
         call_env.pop("CLAUDE_CONFIG_DIR")
         if self.config:
             call_env["CLAUDE_CONFIG_DIR"] = self.config
+        # Resolved on the call's own PATH, as POSIX exec does. Windows searches the PARENT's PATH
+        # for a bare name and only for claude.exe, so build_env's PATH was ignored there and an
+        # npm-installed claude.cmd was reported available but never started.
+        exe = shutil.which(self.bin, path=call_env.get("PATH")) or self.bin
         try:
             env = usage_guard.guarded_run(
-                [self.bin, "-p", "--output-format", "json", "--model", self.model, "--tools", "",
+                [exe, "-p", "--output-format", "json", "--model", self.model, "--tools", "",
                  "--disable-slash-commands", "--strict-mcp-config", "--effort", self.effort],
                 timeout=self.timeout, error=JudgeUnreachable, input=p, cwd=self.cwd, env=call_env)
         except OSError as e:
@@ -272,7 +284,7 @@ class CopilotJudge(_CostTracking):
             r = subprocess.run(
                 [self.bin, "-p", p, "--model", self.model, "--output-format", "json",
                  "--available-tools=sql", "--allow-all-tools"],
-                capture_output=True, text=True, timeout=self.timeout)
+                capture_output=True, timeout=self.timeout, **PIPES)
         except subprocess.TimeoutExpired:
             raise JudgeUnreachable(f"copilot timeout after {self.timeout}s")  # same contract as grok
         except OSError as e:
@@ -325,8 +337,8 @@ class CommandJudge(_CostTracking):
     def grade(self, prompt, schema):
         p = prompt + "\n\nReturn ONLY valid JSON matching this schema, no prose:\n" + json.dumps(schema)
         try:
-            r = subprocess.run(self.cmd, shell=True, input=p, capture_output=True, text=True,
-                               timeout=self.timeout)
+            r = subprocess.run(self.cmd, shell=True, input=p, capture_output=True,
+                               timeout=self.timeout, **PIPES)
         except subprocess.TimeoutExpired:
             raise JudgeUnreachable(f"{self.cmd} timeout after {self.timeout}s")
         if r.returncode != 0:
