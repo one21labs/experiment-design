@@ -13,6 +13,14 @@ grok/copilot judges.
 `one21labs/skill-measure`, then install the plugin. In the Code tab the two commands above also
 work typed into a session.
 
+## Two skills
+
+- `/bench`: is a Claude Code skill worth its context? The rest of this page is about it.
+- `/compare`: plan and read a test between versions of anything else (models, prompts, settings, tools). It helps decide what to
+  test, works out how many items it takes, checks AI judges against planted faults, and gives one of four verdicts: better,
+  worse, no worse, not proven. It needs only `python3`, makes no model calls, and works on Windows. Whether it improves the tests
+  people run is not measured yet.
+
 ## Where it runs
 
 `/bench` runs programs on your machine, so it works where a session can run them:

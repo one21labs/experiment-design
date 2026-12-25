@@ -1,6 +1,6 @@
 {
   "name": "skill-measure",
-  "description": "Measure whether a skill earns its context cost: /bench runs a task with the skill and without it, grades both blind with a judge from another model family, and reports a keep-or-cut verdict with its cost. Needs python3 (3.9+) and the claude command-line program on PATH.",
+  "description": "Measure whether a skill earns its context cost: /bench runs a task with the skill and without it, grades both blind with a judge from another model family, and reports a keep-or-cut verdict with its cost. /compare plans and reads tests between versions of anything (models, prompts, settings) with sound statistics. /bench needs python3 (3.9+) and the claude command-line program on PATH.",
   "author": {
     "name": "Andrew McCausland"
   }

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Decision logic of compare.py, on made-up grades. No CLI, no network."""
-import json, os, random, subprocess, sys, tempfile, unittest
+import json, os, random, subprocess, sys, tempfile, time, unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -11,7 +11,7 @@ DESIGN = {
     "judges": ["j1", "j2"], "referee": "ref", "sets": {"tuning": "t", "held_out": "h"},
     "comparisons": [{"name": "D1", "base": "A", "new": "B", "claim": "better",
                      "bad_margin": 0.05, "if_shown": "B becomes the default", "if_not_shown": "A stays"}],
-    "looks": [{"items": 100, "p": 0.02}, {"items": 160, "p": 0.042}], "groups": 47, "differ": 0.30,
+    "looks": [{"items": 100, "p": 0.02}, {"items": 160, "p": 0.042}], "groups": 47, "differ": 0.30, "bad_differ": 0.10,
     "smallest_useful": 0.15,
 }
 
@@ -108,10 +108,16 @@ class Doubt(unittest.TestCase):
         self.assertAlmostEqual(one(rows)["difference"], 0.40)
 
     def test_it_says_how_many_wrong_grades_would_undo_the_result(self):
-        r = one(grades([("not found", "right")] * 40 + [("right", "right")] * 60))
-        self.assertGreater(r["grades_to_undo"], 3)
-        self.assertLess(r["grades_to_undo"], 40)
-        self.assertGreater(r["sample_for_a_person"], 0)
+        good, bad = one(grades([("not found", "right")] * 40 + [("right", "right")] * 60))["undo"]
+        self.assertTrue(15 < good["grades"] < 40, good)
+        self.assertLess(bad["grades"], 6)  # the gain is huge, but a few unseen wrong answers break the limit on them
+        self.assertLess(len(good["draw"]), 25)
+
+    def test_a_split_is_a_doubt_between_the_grades_given_and_a_flag_leaves_all_open(self):
+        rows = self.split(5)
+        self.assertTrue(one(rows)["holds_in_worst_case"])  # right or partly: never wrong
+        flagged = [dict(r, flag=True) if r["grade"] == "partly" else r for r in rows]
+        self.assertFalse(one(flagged)["holds_in_worst_case"])  # five wrong ones would break the limit
 
 
 class Refusals(unittest.TestCase):
@@ -213,9 +219,93 @@ class CommandLine(unittest.TestCase):
             r = run("read", d, g, "--look", 2)
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertIn("B becomes the default", r.stdout)
-            r = run("read", d, Path(t, "none.jsonl"))
+            r = run("read", d, Path(t, "none.jsonl"), "--look", 2)
             self.assertEqual(r.returncode, 2)
             self.assertIn("none.jsonl", r.stderr)
+            r = run("read", d, g)  # two looks, and none named: the looser limit must not be taken in silence
+            self.assertEqual(r.returncode, 2)
+            self.assertIn("--look", r.stderr)
+            g.write_text(g.read_text(encoding="utf-8"), encoding="utf-8-sig")  # as Windows PowerShell 5.1 writes it
+            self.assertEqual(run("read", d, g, "--look", 2).returncode, 0)
+            for odd in ("", '{"item": "q1"}\n'):
+                g.write_text(odd, encoding="utf-8")
+                r = run("read", d, g, "--look", 2)
+                self.assertEqual(r.returncode, 2)
+                self.assertNotIn("Traceback", r.stderr)
+
+
+class AfterReview(unittest.TestCase):
+    """Faults a separate reviewer found in the first version."""
+
+    def test_a_person_settles_a_doubtful_grade_for_good(self):
+        rows = Doubt().split(36)
+        self.assertEqual(one(rows)["doubtful"], 36)
+        rows += [{"item": f"q{i}", "group": f"g{i % 20}", "version": "B", "judge": "person", "grade": "right"} for i in range(36)]
+        r = one(rows)
+        self.assertEqual((r["doubtful"], r["verdict"], r["holds_in_worst_case"]), (0, "BETTER", True))
+
+    def test_no_worse_takes_the_limit_of_its_look(self):
+        rows = grades([("right", "not found")] * 9 + [("not found", "right")] * 6 + [("right", "right")] * 145, groups=160)
+        d = claim(claim="no worse", margin=0.069)
+        strict, loose = one(rows, d, look=1), one(rows, d, look=2)
+        self.assertLess(strict["low"], loose["low"])
+        self.assertEqual((strict["verdict"], loose["verdict"]), ("NOT PROVEN", "NO WORSE"))
+
+    def test_a_small_sure_loss_inside_the_margin_is_no_worse(self):
+        rows = grades([("right", "not found")] * 6 + [("right", "right")] * 154, groups=160)
+        r = one(rows, claim(claim="no worse", margin=0.10))
+        self.assertLess(r["high"], 0)
+        self.assertEqual(r["verdict"], "NO WORSE")
+        self.assertIn("inside the margin", r["why"])
+
+    def test_the_t_values_are_right(self):
+        for p, df, want in ((0.05, 4, 2.776), (0.05, 30, 2.042), (0.02, 10, 2.764), (0.01, 1, 63.657), (0.042, 46, 2.093)):
+            self.assertAlmostEqual(c.t_value(p, df), want, delta=want * 0.002)
+
+    def test_shares_given_as_percent_are_refused(self):
+        for d in (claim(bad_margin=5), claim(claim="no worse", margin=10), design(differ=30), design(looks=[{"items": 100, "p": 5}])):
+            with self.assertRaises(c.Stop) as e:
+                c.check(d)
+            self.assertIn("between 0 and 1", str(e.exception))
+
+    def test_a_limit_on_bad_answers_needs_a_list_and_is_in_the_plan(self):
+        with self.assertRaises(c.Stop):
+            c.check(design(bad=[]))
+        d = design()
+        d.pop("bad_differ")
+        with self.assertRaises(c.Stop):
+            c.check(d)
+        r = c.plan(design(), runs=300)["bad_limit"][0]
+        self.assertTrue(0.3 < r["passes_if_unchanged"] < 0.7, r)
+
+    def test_too_few_groups_for_the_limit_are_refused(self):
+        with self.assertRaises(c.Stop) as e:
+            c.plan(design(groups=6, looks=[{"items": 60, "p": 0.02}]), runs=50)
+        self.assertIn("groups", str(e.exception))
+
+    def test_one_group_that_dominates_is_named(self):
+        rows = grades([("not found", "right")] * 40 + [("right", "right")] * 60)
+        rows = [dict(r, group="big") if int(r["item"][1:]) >= 40 else r for r in rows]
+        self.assertTrue(any("big" in n for n in c.read(design(), rows, 2)["notes"]))
+
+    def test_the_sample_for_a_person_is_drawn_and_is_the_smallest_that_works(self):
+        self.assertEqual(c.sample_size(50, 1), 48)  # without putting back: 1 wrong among 50
+        self.assertEqual(c.sample_size(100, 50), 5)
+        for u in one(grades([("not found", "right")] * 40 + [("right", "right")] * 60))["undo"]:
+            self.assertEqual(len(u["draw"]), c.sample_size(u["of"], u["grades"]))
+            self.assertEqual(len(set(u["draw"])), len(u["draw"]))
+
+    def test_an_interval_without_zero_is_not_called_anything_from(self):
+        rows = grades([("not found", "right")] * 30 + [("right", "right")] * 70, groups=5)
+        r = one(rows)
+        self.assertEqual(r["verdict"], "NOT PROVEN")
+        self.assertIn("hint", r["why"])
+
+    def test_five_thousand_items_are_read_in_seconds(self):
+        start = time.time()
+        r = one(grades([("not found", "right")] * 600 + [("right", "not found")] * 200 + [("right", "right")] * 4200, groups=1000))
+        self.assertEqual(r["verdict"], "BETTER")
+        self.assertLess(time.time() - start, 20)
 
 
 if __name__ == "__main__":
