@@ -39,7 +39,7 @@ jobs:
   arm64:
     needs: needed
     if: needs.needed.outputs.run == 'yes'
-    runs-on: no-such-runner
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -60,7 +60,7 @@ jobs:
     if: needs.needed.outputs.run == 'yes'
     runs-on: ubuntu-latest
     env:
-      WAIT_MINUTES: 1
+      WAIT_MINUTES: 12  # less than the 15 or so after which GitHub fails the run
     steps:
       - name: cancel this run if no Mac came
         run: |
