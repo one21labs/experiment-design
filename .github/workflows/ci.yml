@@ -52,13 +52,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        # macos-15-intel, not macos-latest: in December 2026 GitHub ran short of arm64 Macs and
+        # cancelled a job that got no machine within 15 minutes, which marks the whole run failed.
+        # No script here depends on the processor type. Go back to macos-latest once that queue
+        # is reliable again (https://github.com/orgs/community/discussions/211885).
+        os: [windows-latest, macos-15-intel]
         # 3.12 is what the Linux job runs; 3.14 because path rules on Windows changed in 3.13
         # (os.path.isabs) and the code must give the same refusals under both.
         python: ["3.12", "3.14"]
     runs-on: ${{ matrix.os }}
-    # No time limit on the job: one here was seen to count the wait for a machine, and a slow
-    # macOS queue then read as a failure. The limit is on the test step, below.
+    # No time limit on the job: the limit is on the test step, below, so a hung test fails with
+    # its name. A job that never gets a machine is cancelled by GitHub itself after 15 minutes,
+    # whatever limit is set here.
     defaults:
       run:
         shell: bash
