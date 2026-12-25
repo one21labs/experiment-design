@@ -14,7 +14,7 @@ orchestration core (grade_all/aggregate) is unit-testable offline (see bench_ski
 Prints a cost estimate and refuses to spend without --yes (the refusal ADR 0016 made the
 condition for /bench being model-invocable at all).
 """
-import argparse, json, os, re, shutil, sys
+import argparse, json, ntpath, os, re, shutil, sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "lib"))
 import rubric, benchstats  # noqa: E402
@@ -79,7 +79,9 @@ def relative_path_args(argv):
     out = []
     for i, a in enumerate(argv):
         if i == 0:
-            if has_sep(a) and not os.path.isabs(a):
+            # `C:arm.cmd` (Windows: a drive letter and no root) has no separator, yet resolves
+            # against that drive's current directory. splitdrive is always empty elsewhere.
+            if (has_sep(a) or os.path.splitdrive(a)[0]) and not os.path.isabs(a):
                 out.append(a)
             continue
         flag, val = (a.split("=", 1) if a.startswith("-") and "=" in a else (argv[i - 1], a))
@@ -95,7 +97,9 @@ def load_evals(path):
     or skill-creator's schema, {"skill_name","evals":[{"id","prompt","expectations"}]} — the
     evals/evals.json a skill folder carries, where "prompt" is the task. Exits naming the eval on
     a shape this runner cannot measure, before any spend."""
-    with open(path) as f:
+    # UTF-8 on every system, never the platform encoding (cp1252 on Windows garbles a non-ASCII
+    # task with no error); "-sig" also accepts the byte-order mark Windows PowerShell writes.
+    with open(path, encoding="utf-8-sig") as f:
         data = json.load(f)
     evals = data.get("evals") if isinstance(data, dict) else data
     if not isinstance(evals, list) or not evals:
@@ -133,17 +137,32 @@ def program_of(argv):
     return argv[i] if i < len(argv) else None
 
 
-def missing_programs(arms, which=shutil.which):
+BATCH_EXTS = (".cmd", ".bat")  # what an npm-installed CLI's shim is on Windows
+
+
+def missing_programs(arms, which=shutil.which, platform=sys.platform):
     """Arm programs that are not installed, as refusal lines. Without this check every cell fails
-    to launch and the run ends NO-DATA with exit 0, which reads as a result."""
+    to launch and the run ends NO-DATA with exit 0, which reads as a result. On Windows a program
+    that resolves to a batch file is refused too: by bare name it fails to launch (CreateProcess
+    appends only .exe, so a bare name passes when an .exe of that name is also found), and by
+    full path it runs through cmd.exe, which corrupts the prompt with no error."""
     out = []
     for arm in arms:
         prog = program_of(arm["cmd"])
-        if not prog or which(prog) is None:
+        found = which(prog) if prog else None
+        if found is None:
             out.append(f"--{arm['name']}-cmd: {prog or 'no program'} is not installed, not "
                        f"executable, or not on PATH. The Claude desktop app alone does not put `claude` on PATH — "
                        f"install the CLI (https://code.claude.com/docs/en/setup) or give the "
                        f"program's absolute path")
+        elif (platform == "win32" and found.lower().endswith(BATCH_EXTS)
+              and not ("." not in ntpath.basename(prog) and which(prog + ".exe"))):
+            out.append(f"--{arm['name']}-cmd: {prog} resolves to {found}, a batch file. Windows "
+                       f"runs a .cmd or .bat through cmd.exe, which cuts the prompt at its first "
+                       f"newline and expands %NAME%, so the arm would answer a corrupted task "
+                       f"with no error. Give the absolute path of the program's .exe, or "
+                       f"`node <path to its .js>` (open the batch file to see which script it "
+                       f"starts)")
     return out
 
 
@@ -281,7 +300,7 @@ def main():
     if a.out == "-":
         print(js)
     else:
-        with open(a.out, "w") as f:
+        with open(a.out, "w", encoding="utf-8") as f:
             f.write(js)
 
 

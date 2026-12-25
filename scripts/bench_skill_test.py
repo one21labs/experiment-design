@@ -157,19 +157,20 @@ class TestBenchSkill(unittest.TestCase):
                         for i in range(len(prompts)) for a in arms]
         judge = FakeJudge({"GOOD1": [True, True]})
         judge.fallback_note = "judge fell back to the generators' family"
-        ev = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False)
-        json.dump(EVALS, ev)
-        ev.close()
-        out = ev.name + ".out"
-        argv = ["bench_skill.py", "--evals", ev.name, "--with-cmd", json.dumps([sys.executable]),
-                "--without-cmd", json.dumps([sys.executable]),
-                "--reps", "1", "--yes", "--out", out]
-        with mock.patch.object(bs, "make_substrate", lambda n: Sub()), \
-                mock.patch.object(bs, "make_judge", lambda n: judge), \
-                mock.patch.object(sys, "argv", argv), mock.patch("sys.stderr"):
-            bs.main()
-        with open(out) as f:
-            self.assertEqual(json.load(f)["judge_fallback"], judge.fallback_note)
+        with tempfile.TemporaryDirectory() as d:  # removed with everything the run wrote
+            ev = os.path.join(d, "evals.json")
+            with open(ev, "w", encoding="utf-8") as f:
+                json.dump(EVALS, f)
+            out = os.path.join(d, "report.json")
+            argv = ["bench_skill.py", "--evals", ev, "--with-cmd", json.dumps([sys.executable]),
+                    "--without-cmd", json.dumps([sys.executable]),
+                    "--reps", "1", "--yes", "--out", out]
+            with mock.patch.object(bs, "make_substrate", lambda n: Sub()), \
+                    mock.patch.object(bs, "make_judge", lambda n: judge), \
+                    mock.patch.object(sys, "argv", argv), mock.patch("sys.stderr"):
+                bs.main()
+            with open(out, encoding="utf-8") as f:
+                self.assertEqual(json.load(f)["judge_fallback"], judge.fallback_note)
 
     def test_relative_arm_paths_are_refused_before_any_spend(self):
         # Round 4: arms run from an empty temp dir, so a relative skill path silently loaded
@@ -270,6 +271,32 @@ class TestBenchSkill(unittest.TestCase):
             self.assertNotIn("make them absolute", r.stderr)
             self.assertIn("not installed, not executable, or not on PATH", r.stderr)
 
+    def test_a_drive_relative_program_is_refused_where_drive_letters_exist(self):
+        # On Windows `C:arm.cmd` (a drive letter and no root) has no separator, yet it resolves
+        # against that drive's current directory, not through PATH: from the arm's empty temp
+        # dir it is not found. On Linux and macOS it is a bare program name, as before.
+        import json, subprocess
+        windows = os.sep == "\\"
+        for prog in ("C:arm.cmd", "D:arm.exe"):
+            with self.subTest(prog=prog):
+                self.assertEqual(bs.relative_path_args([prog, "-p"]), [prog] if windows else [])
+        self.assertEqual(bs.relative_path_args(["C:\\tools\\arm.exe"]), [])  # rooted: absolute
+        with tempfile.TemporaryDirectory() as d:
+            ev = os.path.join(d, "evals.json")
+            with open(ev, "w", encoding="utf-8") as f:
+                json.dump(EVALS, f)
+            r = subprocess.run([sys.executable, os.path.join(HERE, "bench_skill.py"),
+                                "--evals", ev, "--with-cmd", json.dumps(["C:arm.cmd"]),
+                                "--without-cmd", json.dumps([sys.executable])],
+                               capture_output=True, text=True, cwd=d)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("C:arm.cmd", r.stderr)
+        self.assertNotIn("[cost]", r.stderr)
+        if windows:
+            self.assertIn("make them absolute", r.stderr)
+        else:
+            self.assertIn("not installed, not executable, or not on PATH", r.stderr)
+
 
 class TestScriptChecks(unittest.TestCase):
     """Per-expectation script checks (lib/script_check.py) mixed with judged expectations."""
@@ -361,6 +388,23 @@ class TestEvalFileShapes(unittest.TestCase):
             self.assertEqual((got[0]["id"], got[0]["expectations"]), (1, ["e1"]))
             self.assertEqual(bs.load_evals(self._write(d, EVALS)), EVALS)
 
+    def test_the_eval_file_is_read_as_utf8_on_every_system(self):
+        # Read in the platform encoding, a Windows machine (cp1252) turned the arrow into
+        # mojibake that the arm and the judge then received with no error, and died with
+        # UnicodeDecodeError on a right curly quote. A leading byte-order mark (what Windows
+        # PowerShell writes) is accepted too.
+        import json
+        cases = (("arrow", "Convert 5 km \u2192 miles", b""),
+                 ("right curly quote", "Explain \u201cidempotent\u201d", b""),
+                 ("byte-order mark", "Convert 5 km \u2192 miles", b"\xef\xbb\xbf"))
+        for label, task, prefix in cases:
+            data = [{"id": "u1", "task": task, "expectations": ["e1"]}]
+            with self.subTest(label), tempfile.TemporaryDirectory() as d:
+                path = os.path.join(d, "evals.json")
+                with open(path, "wb") as f:
+                    f.write(prefix + json.dumps(data, ensure_ascii=False).encode("utf-8"))
+                self.assertEqual(bs.load_evals(path), data)
+
     def test_unmeasurable_shapes_are_refused_naming_the_eval(self):
         cases = (({"skill_name": "x"}, "non-empty list"),
                  ([], "non-empty list"),
@@ -393,6 +437,59 @@ class TestMissingPrograms(unittest.TestCase):
         self.assertEqual(len(got), 1)
         self.assertIn("--with-cmd: claude is not installed", got[0])
         self.assertEqual(bs.missing_programs(arms, which=lambda p: "/bin/x"), [])
+
+    def test_a_batch_file_program_is_refused_on_windows_only(self):
+        # An npm-installed CLI is a .cmd shim on Windows. By bare name it fails to launch
+        # (CreateProcess appends only .exe); by full path it runs through cmd.exe, which cuts
+        # the prompt at the first newline and expands %NAME%: a truncated task, graded.
+        shim = "C:\\Users\\u\\AppData\\Roaming\\npm\\claude.CMD"
+        bat = "C:\\tools\\arm.bat"
+        arms = [{"name": "with", "cmd": ["claude", "-p"]}, {"name": "without", "cmd": [bat]}]
+        found = {"claude": shim, bat: bat}
+        got = bs.missing_programs(arms, which=found.get, platform="win32")
+        self.assertEqual(len(got), 2)
+        for line, name, path in ((got[0], "--with-cmd", shim), (got[1], "--without-cmd", bat)):
+            self.assertIn(name, line)
+            self.assertIn(path, line)              # what was found
+            self.assertIn("cmd.exe", line)         # why it cannot be used
+            self.assertIn("program's .exe", line)  # what to give instead
+            self.assertIn("node <path to its .js>", line)
+            self.assertNotIn("not installed", line)
+        # the same arms anywhere else, and every other program on Windows: no change
+        for platform in ("linux", "darwin"):
+            self.assertEqual(bs.missing_programs(arms, which=found.get, platform=platform), [])
+        exe = {"claude": "C:\\bin\\claude.exe", bat: "C:\\bin\\arm.exe"}
+        self.assertEqual(bs.missing_programs(arms, which=exe.get, platform="win32"), [])
+        # a bare name whose shim comes first on PATH still launches when an .exe of that name
+        # is also on PATH: CreateProcess appends .exe and finds it
+        both = {"claude": shim, "claude.exe": "D:\\bin\\claude.exe"}
+        self.assertEqual(bs.missing_programs(arms[:1], which=both.get, platform="win32"), [])
+        gone = bs.missing_programs(arms[:1], which=lambda p: None, platform="win32")
+        self.assertIn("--with-cmd: claude is not installed", gone[0])
+
+    def test_cli_refuses_a_batch_file_arm_on_windows_before_any_spend(self):
+        import json, subprocess
+        windows = os.sep == "\\"
+        with tempfile.TemporaryDirectory() as d:
+            arm = os.path.join(d, "arm.cmd")
+            with open(arm, "w", encoding="utf-8") as f:
+                f.write("@echo off\n" if windows else "#!/bin/sh\n")
+            os.chmod(arm, 0o755)
+            ev = os.path.join(d, "evals.json")
+            with open(ev, "w", encoding="utf-8") as f:
+                json.dump(EVALS, f)
+            r = subprocess.run([sys.executable, os.path.join(HERE, "bench_skill.py"), "--evals", ev,
+                                "--with-cmd", json.dumps([arm]),
+                                "--without-cmd", json.dumps([sys.executable])],
+                               capture_output=True, text=True, cwd=d)
+        self.assertNotEqual(r.returncode, 0)
+        if windows:
+            self.assertIn(arm, r.stderr)
+            self.assertIn("cmd.exe", r.stderr)
+            self.assertNotIn("[cost]", r.stderr)   # refused before the spend estimate
+        else:  # an ordinary executable here: the run reaches the spend guard, as before
+            self.assertNotIn("cmd.exe", r.stderr)
+            self.assertIn("[cost]", r.stderr)
 
     def test_cli_refuses_before_any_spend(self):
         import json, subprocess
