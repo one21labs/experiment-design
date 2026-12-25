@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Decision logic of compare.py, on made-up grades. No CLI, no network."""
-import json, os, random, subprocess, sys, tempfile, time, unittest
+import contextlib, io, json, os, random, subprocess, sys, tempfile, time, unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -42,6 +42,46 @@ def one(rows, d=None, look=2):
     return c.read(d, rows, look)["comparisons"][0]
 
 
+GAIN = [("not found", "right")] * 40 + [("right", "right")] * 60
+PLANTS = [{"item": f"p{i}", "truth": "good" if i < 24 else "not good" if i < 36 else "bad"} for i in range(48)]
+
+
+def plant_marks(judge, slips=(), plants=PLANTS):
+    """One judge's grades of the planted answers; `slips` are the plants it got wrong (a good one refused, a faulty one let through)."""
+    return [{"item": p["item"], "judge": judge,
+             "grade": ("partly" if p["item"] in slips else "right") if p["truth"] == "good" else
+                      "right" if p["item"] in slips else "wrong" if p["truth"] == "bad" else "partly"} for p in plants]
+
+
+def git(folder, *args):
+    subprocess.run(["git", "-C", str(folder), "-c", "user.name=test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false",
+                    *args], check=True, capture_output=True)
+
+
+def write(path, rows):
+    path.write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
+    return path
+
+
+def frozen_test(folder, d=None, rows=None, judges=("j1", "j2")):
+    """A test as it should be kept: the design committed first, the grades committed after it, the judges' planted answers beside them."""
+    git(folder, "init", "-q")
+    path = Path(folder, "design.json")
+    path.write_text(json.dumps(d or design()), encoding="utf-8")
+    git(folder, "add", "design.json")
+    git(folder, "commit", "-q", "-m", "design")
+    g = write(Path(folder, "grades.jsonl"), rows or grades(GAIN))
+    git(folder, "add", "grades.jsonl")
+    git(folder, "commit", "-q", "-m", "grades")
+    return (path, g, write(Path(folder, "plants.jsonl"), PLANTS),
+            write(Path(folder, "plant-grades.jsonl"), [m for j in judges for m in plant_marks(j)]))
+
+
+def run(*args):
+    return subprocess.run([sys.executable, str(Path(__file__).with_name("compare.py")), *map(str, args)],
+                          capture_output=True, text=True, env={**os.environ, "PYTHONUTF8": "1"})
+
+
 class Verdict(unittest.TestCase):
     def test_a_large_gain_is_better(self):
         r = one(grades([("not found", "right")] * 40 + [("right", "right")] * 60))
@@ -59,12 +99,11 @@ class Verdict(unittest.TestCase):
         self.assertIn("not the same as no difference", r["why"])
 
     def test_the_first_look_needs_its_own_stricter_limit(self):
-        rows = grades([("not found", "right")] * 11 + [("right", "not found")] * 3 + [("right", "right")] * 86, groups=100)
+        rows = grades([("not found", "right")] * 12 + [("right", "not found")] * 3 + [("right", "right")] * 85, groups=100)
         p = one(rows)["p"]
-        self.assertTrue(0.02 < p < 0.10, p)
-        d = design(looks=[{"items": 100, "p": 0.02}, {"items": 160, "p": 0.10}])
-        self.assertEqual(one(rows, d, look=1)["verdict"], "NOT PROVEN")
-        self.assertEqual(one(rows, d, look=2)["verdict"], "BETTER")
+        self.assertTrue(0.02 < p < 0.042, p)
+        self.assertEqual(one(rows, look=1)["verdict"], "NOT PROVEN")
+        self.assertEqual(one(rows, look=2)["verdict"], "BETTER")
 
     def test_better_but_more_errors_is_not_better(self):
         r = one(grades([("not found", "right")] * 40 + [("not found", "wrong")] * 15 + [("right", "right")] * 45))
@@ -212,28 +251,22 @@ class Coverage(unittest.TestCase):
 class CommandLine(unittest.TestCase):
     def test_it_reads_files_and_says_what_to_do_next(self):
         with tempfile.TemporaryDirectory() as t:
-            d, g = Path(t, "design.json"), Path(t, "grades.jsonl")
-            d.write_text(json.dumps(design(looks=[{"items": 60, "p": 0.02}, {"items": 100, "p": 0.042}])), encoding="utf-8")
-            rows = grades([("not found", "right")] * 40 + [("right", "right")] * 60)
-            g.write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
-
-            def run(*a):
-                return subprocess.run([sys.executable, str(Path(__file__).with_name("compare.py")), *map(str, a)],
-                                      capture_output=True, text=True, env={**os.environ, "PYTHONUTF8": "1"})
-            r = run("read", d, g, "--look", 2)
+            d, g, plants, marks = frozen_test(t)
+            checked = ("--plants", plants, marks)
+            r = run("read", d, g, "--look", 1, *checked)
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertIn("B becomes the default", r.stdout)
-            r = run("read", d, Path(t, "none.jsonl"), "--look", 2)
+            r = run("read", d, Path(t, "none.jsonl"), "--look", 1, *checked)
             self.assertEqual(r.returncode, 2)
             self.assertIn("none.jsonl", r.stderr)
-            r = run("read", d, g)  # two looks, and none named: the looser limit must not be taken in silence
+            r = run("read", d, g, *checked)  # two looks, and none named: the looser limit must not be taken in silence
             self.assertEqual(r.returncode, 2)
             self.assertIn("--look", r.stderr)
             g.write_text(g.read_text(encoding="utf-8"), encoding="utf-8-sig")  # as Windows PowerShell 5.1 writes it
-            self.assertEqual(run("read", d, g, "--look", 2).returncode, 0)
+            self.assertEqual(run("read", d, g, "--look", 1, *checked).returncode, 0)
             for odd in ("", '{"item": "q1"}\n'):
                 g.write_text(odd, encoding="utf-8")
-                r = run("read", d, g, "--look", 2)
+                r = run("read", d, g, "--look", 1, *checked)
                 self.assertEqual(r.returncode, 2)
                 self.assertNotIn("Traceback", r.stderr)
 
@@ -414,6 +447,265 @@ class OutsideReview(unittest.TestCase):
     def test_plan_does_not_count_a_proven_loss_as_a_proven_gain(self):
         found, _ = c.simulate(design(), -0.15, 0.0, 300, random.Random(2))
         self.assertLess(found, 0.02)
+
+
+class FirstUse(unittest.TestCase):
+    """The first real test (24 Dec 2026): the tool printed its warnings, the report left them out, and nothing checked the freeze
+    or the judges. The verdict now carries its own limits, and a reading that skipped a safeguard cannot pass for a result."""
+
+    def test_a_verdict_that_doubtful_grades_could_change_says_so_and_names_no_action(self):
+        r = one(Doubt().split(36))
+        self.assertEqual(r["says"], "BETTER, NOT FIRM")
+        self.assertFalse(r["firm"])
+        self.assertNotIn("B becomes the default", r["next"])
+        self.assertIn("person", r["next"])
+
+    def test_a_first_look_that_is_not_firm_sends_on_to_the_second_and_needs_both(self):
+        r = one(Doubt().split(36), look=1)
+        self.assertEqual(r["says"], "BETTER, NOT FIRM")
+        self.assertIn("look 2", r["next"])
+        self.assertIn("both", r["next"])
+
+    def test_a_verdict_that_many_unchecked_grades_carry_rests_on_the_judges(self):
+        r = one(grades(GAIN))
+        self.assertEqual((r["says"], r["firm"], r["next"]), ("BETTER, RESTS ON THE JUDGES", True, "B becomes the default"))
+        by_program = one(grades(GAIN, judges=("program",)), design(judges=["program"]))
+        self.assertEqual(by_program["says"], "BETTER")
+
+    def test_a_trial_reading_marks_every_verdict_and_names_no_action(self):
+        r = c.read(design(), grades(GAIN), 2, trial=["the design is not committed"])["comparisons"][0]
+        self.assertTrue(r["says"].endswith("TRIAL ONLY"), r["says"])
+        self.assertNotIn("B becomes the default", r["next"])
+
+    def test_plan_is_not_ready_while_a_limit_fails_an_unchanged_version_half_the_time(self):
+        r = c.plan(design(), runs=300)
+        self.assertEqual((r["large_enough"], r["ready"]), (True, False))
+        self.assertTrue(any("D1" in w and "bad answers" in w for w in r["weak_bars"]), r["weak_bars"])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            c.show_plan(design(), r)
+        self.assertIn("NOT READY", out.getvalue())
+        self.assertNotIn("Large enough. Next", out.getvalue())
+
+    def test_plan_is_ready_when_every_bar_can_be_met(self):
+        d = design()
+        d["comparisons"][0].pop("bad_margin")
+        r = c.plan(d, runs=300)
+        self.assertEqual((r["ready"], r["weak_bars"]), (True, []))
+
+    def test_fewer_bad_answers_expected_and_written_down_meet_the_limit(self):
+        r = c.plan(claim(bad_expected=-0.05), runs=300)
+        self.assertEqual((r["ready"], r["weak_bars"]), (True, []))
+        self.assertGreater(r["bad_limit"][0]["passes_if_expected"], 0.9)
+        with self.assertRaises(c.Stop) as e:
+            c.check(claim(bad_expected=0.05))  # more bad answers expected: then the limit is the wrong one
+        self.assertIn("bad_expected", str(e.exception))
+
+    def test_a_no_worse_claim_that_equal_versions_would_often_fail_is_a_weak_bar(self):
+        d = claim(claim="no worse", margin=0.10)
+        d["comparisons"][0].pop("bad_margin")
+        r = c.plan(d, runs=300)
+        self.assertFalse(r["ready"])
+        self.assertTrue(any("no worse" in w for w in r["weak_bars"]), r["weak_bars"])
+
+
+class Frozen(unittest.TestCase):
+    def test_a_design_outside_git_or_not_committed_is_not_frozen(self):
+        with tempfile.TemporaryDirectory() as t:
+            d = Path(t, "design.json")
+            d.write_text(json.dumps(design()), encoding="utf-8")
+            self.assertIn("git", " ".join(c.not_frozen(d, None)))
+            git(t, "init", "-q")
+            self.assertIn("not committed", " ".join(c.not_frozen(d, None)))
+            git(t, "add", "design.json")
+            git(t, "commit", "-q", "-m", "design")
+            self.assertEqual(c.not_frozen(d, None), [])
+
+    def test_a_design_changed_since_its_commit_is_not_frozen(self):
+        with tempfile.TemporaryDirectory() as t:
+            d, g, _, _ = frozen_test(t)
+            self.assertEqual(c.not_frozen(d, g), [])
+            d.write_text(json.dumps(design(smallest_useful=0.05)), encoding="utf-8")
+            self.assertIn("changed", " ".join(c.not_frozen(d, g)))
+
+    def test_a_design_committed_again_after_the_grades_is_not_frozen(self):
+        with tempfile.TemporaryDirectory() as t:
+            d, g, _, _ = frozen_test(t)
+            self.assertEqual(c.not_frozen(d, g), [])
+            d.write_text(json.dumps(design(smallest_useful=0.05)), encoding="utf-8")
+            git(t, "commit", "-q", "-am", "a smaller gain will do")
+            self.assertIn("after the grades", " ".join(c.not_frozen(d, g)))
+
+    def test_grades_that_git_does_not_show_to_be_later_than_the_design_are_not_frozen(self):
+        # found by an outside review (GPT, 24 Dec 2026): grades left out of git, or committed together with the design, passed
+        with tempfile.TemporaryDirectory() as t:
+            git(t, "init", "-q")
+            d = Path(t, "design.json")
+            d.write_text(json.dumps(design()), encoding="utf-8")
+            g = write(Path(t, "grades.jsonl"), grades(GAIN))
+            git(t, "add", "design.json")
+            git(t, "commit", "-q", "-m", "design")
+            self.assertIn("grades.jsonl is not committed", " ".join(c.not_frozen(d, g)))
+        with tempfile.TemporaryDirectory() as t:
+            git(t, "init", "-q")
+            d = Path(t, "design.json")
+            d.write_text(json.dumps(design()), encoding="utf-8")
+            g = write(Path(t, "grades.jsonl"), grades(GAIN))
+            git(t, "add", ".")
+            git(t, "commit", "-q", "-m", "design and grades at once")
+            self.assertIn("same commit", " ".join(c.not_frozen(d, g)))
+        with tempfile.TemporaryDirectory() as t, tempfile.TemporaryDirectory() as other:
+            d, _, _, _ = frozen_test(t)
+            _, g, _, _ = frozen_test(other)
+            self.assertIn("another repository", " ".join(c.not_frozen(d, g)))
+
+
+class OutsideReviewOfTheSafeguards(unittest.TestCase):
+    """Faults that reviewers of other model families (GPT and Grok, 24 Dec 2026) found in the safeguards themselves."""
+
+    def test_a_trial_stays_a_trial_when_nothing_is_wrong(self):
+        with tempfile.TemporaryDirectory() as t:
+            d, g, plants, marks = frozen_test(t)
+            r = run("read", d, g, "--look", 1, "--plants", plants, marks, "--trial")
+            self.assertEqual(r.returncode, 1, r.stderr)
+            self.assertIn("TRIAL ONLY", r.stdout)
+            self.assertNotIn("Next: B becomes the default", r.stdout)
+
+    def test_two_comparisons_of_one_name_are_refused(self):
+        d = design()
+        d["comparisons"].append(dict(d["comparisons"][0], new="C"))
+        with self.assertRaises(c.Stop) as e:
+            c.check(d)
+        self.assertIn("D1", str(e.exception))
+
+    def test_a_look_with_a_limit_above_5_percent_is_refused(self):
+        with self.assertRaises(c.Stop) as e:
+            c.check(design(looks=[{"items": 100, "p": 0.5}]))
+        self.assertIn("0.05", str(e.exception))
+
+    def test_a_reading_at_another_size_than_planned_is_not_a_result(self):
+        self.assertEqual(c.off_plan(design(), grades(GAIN), 1), [])
+        self.assertIn("160", " ".join(c.off_plan(design(), grades(GAIN), 2)))
+        with tempfile.TemporaryDirectory() as t:
+            d, g, plants, marks = frozen_test(t)
+            r = run("read", d, g, "--look", 2, "--plants", plants, marks)
+            self.assertEqual(r.returncode, 2)
+            self.assertIn("unplanned look", r.stderr)
+
+    def test_too_few_planted_answers_check_nothing(self):
+        rows, few = grades(GAIN), PLANTS[:3] + PLANTS[24:27] + PLANTS[36:39]
+        for plants in ([], few):
+            marks = plant_marks("j1", plants=plants) + plant_marks("j2", plants=plants) or [{"item": "x", "judge": "j1", "grade": "right"}]
+            self.assertIn("at least 12", " ".join(c.unchecked_judges(design(), rows, plants, marks)))
+
+    def test_planted_answers_must_be_well_formed(self):
+        rows, marks = grades(GAIN), plant_marks("j1") + plant_marks("j2")
+        for plants, bad_marks, word in (
+                (PLANTS + [PLANTS[0]], marks, "twice"),
+                (PLANTS[:-1] + [{"item": "p47", "truth": "fine"}], marks, "truth"),
+                (PLANTS, marks + [marks[0]], "twice"),
+                (PLANTS, marks[:-1] + [dict(marks[-1], grade="Wrong!")], "Wrong!")):
+            with self.assertRaises(c.Stop) as e:
+                c.unchecked_judges(design(), rows, plants, bad_marks)
+            self.assertIn(word, str(e.exception))
+
+    def test_fewer_plants_allow_fewer_misses(self):
+        plants = PLANTS[:12] + PLANTS[24:36]
+        d = claim()
+        d["comparisons"][0].pop("bad_margin")
+        self.assertTrue(c.judge_check(d, plants, plant_marks("j1", {"p24"}, plants))["j1"]["passed"])
+        self.assertFalse(c.judge_check(d, plants, plant_marks("j1", {"p24", "p25"}, plants))["j1"]["passed"])
+
+    def test_a_judge_who_calls_bad_answers_only_partly_right_fails_a_test_that_limits_bad_answers(self):
+        soft = [dict(m, grade="partly") if m["grade"] == "wrong" else m for m in plant_marks("j1")]
+        r = c.judge_check(design(), PLANTS, soft)["j1"]
+        self.assertFalse(r["passed"])
+        self.assertEqual(len(r["bad_not_called_bad"]), 12)
+        no_bad = [dict(p, truth="not good") if p["truth"] == "bad" else p for p in PLANTS]
+        marks = plant_marks("j1", plants=no_bad) + plant_marks("j2", plants=no_bad)
+        self.assertIn('"bad"', " ".join(c.unchecked_judges(design(), grades(GAIN), no_bad, marks)))
+        d = claim()
+        d["comparisons"][0].pop("bad_margin")  # no limit on bad answers: then no such plants are needed
+        self.assertEqual(c.unchecked_judges(d, grades(GAIN), no_bad, marks), [])
+
+    def test_plan_does_not_promise_a_limit_that_the_least_width_of_the_interval_rules_out(self):
+        d = claim(bad_margin=0.02)
+        d.update(bad_differ=0.001, looks=[{"items": 100, "p": 0.05}])
+        self.assertEqual(c.plan(d, runs=300)["bad_limit"][0]["passes_if_unchanged"], 0)
+
+    def test_a_design_with_only_no_worse_claims_is_not_too_small_for_a_gain_it_never_claims(self):
+        d = claim(claim="no worse", margin=0.3)
+        d["comparisons"][0].pop("bad_margin")
+        d.update(looks=[{"items": 40, "p": 0.05}], groups=19)
+        r = c.plan(d, runs=300)
+        self.assertEqual((r["large_enough"], r["ready"], r["chances"]), (True, True, []))
+
+
+class JudgesAtReading(unittest.TestCase):
+    rows = grades(GAIN)
+
+    def test_judges_without_planted_answers_or_who_failed_them_are_named(self):
+        self.assertIn("--plants", " ".join(c.unchecked_judges(design(), self.rows, None, None)))
+        both = plant_marks("j1") + plant_marks("j2")
+        self.assertEqual(c.unchecked_judges(design(), self.rows, PLANTS, both), [])
+        self.assertIn("j2 graded none", " ".join(c.unchecked_judges(design(), self.rows, PLANTS, plant_marks("j1"))))
+        lenient = plant_marks("j1") + plant_marks("j2", {"p30", "p31", "p32", "p33"})
+        problems = c.unchecked_judges(design(), self.rows, PLANTS, lenient)
+        self.assertEqual(len(problems), 1)
+        self.assertIn("j2 FAILED", problems[0])
+
+    def test_a_referee_who_graded_needs_planted_answers_too(self):
+        rows = self.rows + [{"item": "q0", "group": "g0", "version": "B", "judge": "ref", "grade": "right"}]
+        both = plant_marks("j1") + plant_marks("j2")
+        self.assertIn("ref graded none", " ".join(c.unchecked_judges(design(), rows, PLANTS, both)))
+
+    def test_a_program_and_a_person_need_none(self):
+        rows = grades(GAIN, judges=("program",)) + [{"item": "q0", "group": "g0", "version": "B", "judge": "person", "grade": "right"}]
+        self.assertEqual(c.unchecked_judges(design(judges=["program"]), rows, None, None), [])
+
+
+class SafeguardsAtTheCommandLine(unittest.TestCase):
+    def test_read_refuses_a_design_that_is_not_frozen_and_judges_that_were_not_checked(self):
+        with tempfile.TemporaryDirectory() as t:
+            d = Path(t, "design.json")
+            d.write_text(json.dumps(design()), encoding="utf-8")
+            g = write(Path(t, "grades.jsonl"), grades(GAIN))
+            r = run("read", d, g, "--look", 1)
+            self.assertEqual(r.returncode, 2)
+            self.assertEqual(r.stdout, "")  # no verdict to copy into a report
+            for word in ("git", "--plants", "--trial"):
+                self.assertIn(word, r.stderr)
+
+    def test_a_trial_shows_the_numbers_and_cannot_pass_for_a_result(self):
+        with tempfile.TemporaryDirectory() as t:
+            d = Path(t, "design.json")
+            d.write_text(json.dumps(design()), encoding="utf-8")
+            g = write(Path(t, "grades.jsonl"), grades(GAIN))
+            r = run("read", d, g, "--look", 1, "--trial")
+            self.assertEqual(r.returncode, 1, r.stderr)
+            self.assertIn("D1: B against A: BETTER, RESTS ON THE JUDGES, TRIAL ONLY", r.stdout)
+            self.assertIn("--plants", r.stdout)
+            self.assertNotIn("Next: B becomes the default", r.stdout)
+
+    def test_a_frozen_design_and_checked_judges_give_a_result_and_a_failed_judge_does_not(self):
+        with tempfile.TemporaryDirectory() as t:
+            d, g, plants, marks = frozen_test(t)
+            r = run("read", d, g, "--look", 1, "--plants", plants, marks)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("D1: B against A: BETTER, RESTS ON THE JUDGES:", r.stdout)
+            self.assertNotIn("TRIAL", r.stdout)
+            self.assertIn("48 planted answers", r.stdout)
+            write(marks, plant_marks("j1") + plant_marks("j2", {"p30", "p31", "p32", "p33"}))
+            r = run("read", d, g, "--look", 1, "--plants", plants, marks)
+            self.assertEqual(r.returncode, 2)
+            self.assertIn("j2 FAILED", r.stderr)
+
+    def test_a_verdict_that_is_not_firm_ends_with_exit_1(self):
+        with tempfile.TemporaryDirectory() as t:
+            d, g, plants, marks = frozen_test(t, rows=Doubt().split(36))
+            r = run("read", d, g, "--look", 1, "--plants", plants, marks)
+            self.assertEqual(r.returncode, 1, r.stderr)
+            self.assertIn("BETTER, NOT FIRM", r.stdout)
 
 
 if __name__ == "__main__":

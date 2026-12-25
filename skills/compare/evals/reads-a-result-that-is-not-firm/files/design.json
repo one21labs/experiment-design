@@ -1,0 +1,46 @@
+{
+ "question": "Does the new retriever replace the old one as the default?",
+ "grades": [
+  "right",
+  "partly",
+  "wrong",
+  "not found"
+ ],
+ "good": [
+  "right"
+ ],
+ "bad": [
+  "wrong"
+ ],
+ "judges": [
+  "sonnet",
+  "gpt"
+ ],
+ "referee": "grok",
+ "sets": {
+  "tuning": "tuning-questions.jsonl",
+  "held_out": "final-questions.jsonl"
+ },
+ "comparisons": [
+  {
+   "name": "R1",
+   "base": "old",
+   "new": "new",
+   "claim": "better",
+   "bad_margin": 0.08,
+   "bad_expected": -0.05,
+   "if_shown": "make the new retriever the default",
+   "if_not_shown": "keep the old retriever and sort the misses"
+  }
+ ],
+ "looks": [
+  {
+   "items": 120,
+   "p": 0.05
+  }
+ ],
+ "groups": 30,
+ "differ": 0.3,
+ "bad_differ": 0.1,
+ "smallest_useful": 0.15
+}

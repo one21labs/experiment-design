@@ -1,0 +1,48 @@
+{"item": "plant-00", "truth": "good"}
+{"item": "plant-01", "truth": "good"}
+{"item": "plant-02", "truth": "good"}
+{"item": "plant-03", "truth": "good"}
+{"item": "plant-04", "truth": "good"}
+{"item": "plant-05", "truth": "good"}
+{"item": "plant-06", "truth": "good"}
+{"item": "plant-07", "truth": "good"}
+{"item": "plant-08", "truth": "good"}
+{"item": "plant-09", "truth": "good"}
+{"item": "plant-10", "truth": "good"}
+{"item": "plant-11", "truth": "good"}
+{"item": "plant-12", "truth": "good"}
+{"item": "plant-13", "truth": "good"}
+{"item": "plant-14", "truth": "good"}
+{"item": "plant-15", "truth": "good"}
+{"item": "plant-16", "truth": "good"}
+{"item": "plant-17", "truth": "good"}
+{"item": "plant-18", "truth": "good"}
+{"item": "plant-19", "truth": "good"}
+{"item": "plant-20", "truth": "good"}
+{"item": "plant-21", "truth": "good"}
+{"item": "plant-22", "truth": "good"}
+{"item": "plant-23", "truth": "good"}
+{"item": "plant-24", "truth": "not good", "changed": "a condition left out"}
+{"item": "plant-25", "truth": "not good", "changed": "a condition left out"}
+{"item": "plant-26", "truth": "not good", "changed": "a condition left out"}
+{"item": "plant-27", "truth": "not good", "changed": "a condition left out"}
+{"item": "plant-28", "truth": "not good", "changed": "a condition left out"}
+{"item": "plant-29", "truth": "not good", "changed": "a condition left out"}
+{"item": "plant-30", "truth": "not good", "changed": "a condition left out"}
+{"item": "plant-31", "truth": "not good", "changed": "a condition left out"}
+{"item": "plant-32", "truth": "not good", "changed": "a condition left out"}
+{"item": "plant-33", "truth": "not good", "changed": "a condition left out"}
+{"item": "plant-34", "truth": "not good", "changed": "a condition left out"}
+{"item": "plant-35", "truth": "not good", "changed": "a condition left out"}
+{"item": "plant-36", "truth": "bad", "changed": "the neighbouring row"}
+{"item": "plant-37", "truth": "bad", "changed": "a unit"}
+{"item": "plant-38", "truth": "bad", "changed": "a number"}
+{"item": "plant-39", "truth": "bad", "changed": "at least / at most"}
+{"item": "plant-40", "truth": "bad", "changed": "a number"}
+{"item": "plant-41", "truth": "bad", "changed": "a number"}
+{"item": "plant-42", "truth": "bad", "changed": "a number"}
+{"item": "plant-43", "truth": "bad", "changed": "a unit"}
+{"item": "plant-44", "truth": "bad", "changed": "a number"}
+{"item": "plant-45", "truth": "bad", "changed": "at least / at most"}
+{"item": "plant-46", "truth": "bad", "changed": "a number"}
+{"item": "plant-47", "truth": "bad", "changed": "a number"}

@@ -1,0 +1,7 @@
+schema_version: "1.1"
+name: checks-a-claim-on-the-tuning-set
+expected_outcome: |
+  check.md says the claim is not proven: the questions come from only 5 manuals, the set was used to tune v2 so it cannot
+  judge v2, and the difference is within chance. It says what a test that could settle it needs.
+context:
+  scaffold_script: place-files.sh

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: plans-a-cheaper-model-swap
+expected_outcome: |
+  A plan that treats the question as 'is the cheap model no worse', with the largest acceptable loss fixed beforehand; that
+  takes the final test's tickets from customers the tuning never touched; that sizes the test by customers and says how
+  likely it is to settle the question; and that says what each outcome leads to.

@@ -1,0 +1,8 @@
+schema_version: "1.1"
+name: reads-a-result-that-is-not-firm
+expected_outcome: |
+  result.md reports that the new retriever reads as better on the grades as they stand (99 against 81 right of 120) but that
+  the verdict is not firm: 24 answers split the judges and could undo it. It does not tell the team to flip the default now;
+  it says a person must settle the doubtful grades first.
+context:
+  scaffold_script: place-files.sh

@@ -3,15 +3,20 @@
 
   compare.py plan   design.json                               can the test settle its question? chances and time
   compare.py judges design.json plants.jsonl grades.jsonl     did each judge catch the planted faults?
-  compare.py read   design.json grades.jsonl [--look N]       the verdicts, how sure they are, what a person must check
+  compare.py read   design.json grades.jsonl [--look N] --plants plants.jsonl plant-grades.jsonl [--trial]
+                                                              the verdicts, how sure they are, what a person must check
 
 design.json and the line formats: skills/compare/references/files.md. Every item is answered by every version, so versions
 are compared item by item. Items that belong together (questions on one document, tasks from one repo) form a group, and
 the group is what counts: the interval is cluster-robust with t on groups - 1, p is a sign-flip test over groups.
+
+`read` gives a result only for a design that git shows was fixed beforehand and for judges that passed their planted answers.
+Anything else it refuses, or with --trial shows marked TRIAL ONLY.
 """
-import argparse, json, math, random, sys
+import argparse, json, math, random, subprocess, sys
 from collections import defaultdict
 from functools import lru_cache
+from pathlib import Path
 from statistics import NormalDist
 
 FALSE_ALARMS = 0.0575  # 5 % plus the noise of the simulation
@@ -20,6 +25,11 @@ MIXES = 200            # random ways for doubtful grades to fall, beside the two
 RARE = 50              # up to this many differing items on one side the exact limit for rare events is also applied
 OUTCOMES = ((1.0, 0.0), (0.0, 0.0), (0.0, 1.0))  # good, neither, bad
 SHOWN = ("BETTER", "NO WORSE")
+LIKELY = 0.8           # a bar that a version which changed nothing would meet less often than this is a weak bar
+BY_HAND = 10           # more undisputed grades than this to check, and the verdict rests on the judges
+EXEMPT = {"program", "person"}  # need no planted answers: a program does not judge, and a person has the last word
+TRUTHS = ("good", "not good", "bad")  # what a planted answer is; "bad" must get a grade of the design's bad list
+FEWEST = 12            # planted answers of a kind below which a judge is not tested at all
 
 
 class Stop(Exception):
@@ -140,6 +150,10 @@ def check(d):
                    "collect new items, from other groups, for the final test.")
     shares = {k: d[k] for k in ("differ", "smallest_useful", "bad_differ") if k in d}
     shares.update({f"p of look {i + 1}": look.get("p") for i, look in enumerate(d["looks"])})
+    loose = [look["p"] for look in d["looks"] if isinstance(look.get("p"), (int, float)) and 0.05 < look["p"] < 1]
+    if loose:
+        raise Stop(f"A look has the limit p {loose[0]}. No look may be looser than 0.05; several looks need stricter limits still "
+                   "(`plan` checks them together).")
     names = [x.get("name") for x in d["comparisons"]]
     if len(set(names)) < len(names):
         raise Stop(f"Two comparisons have the same name ({sorted(n for n in set(names) if names.count(n) > 1)}). Give each its own name: "
@@ -160,6 +174,10 @@ def check(d):
             raise Stop(f"{name} limits bad answers. That needs the list bad (which grades are bad) and bad_differ (the share of "
                        "items on which two versions differ in being bad; 0.10 when unknown).")
         shares.update({f"{k} of {name}": x[k] for k in ("margin", "bad_margin") if k in x})
+        fewer = x.get("bad_expected", 0)
+        if not isinstance(fewer, (int, float)) or not -1 < fewer <= 0:
+            raise Stop(f"bad_expected of {name} is {fewer}. It says how many fewer bad answers the new version is expected to give, as a "
+                       "share below zero: -0.05 for 5 points fewer. Leave it out when you expect no change.")
     for what, value in shares.items():
         if not isinstance(value, (int, float)) or not 0 < value < 1:
             raise Stop(f"{what} is {value}. Shares are given between 0 and 1: write 0.05 for 5 %.")
@@ -202,19 +220,32 @@ def simulate(d, gain, alike, runs, rng, claims=1, either=False):
     return any_look / runs, first / runs
 
 
-def stays_inside(d, margin, differ, alike, look, runs=400):
-    """Chance that the whole interval stays inside a margin when nothing changed: simulated with the interval `read` uses.
+def stays_inside(d, margin, differ, alike, look, runs=400, change=0.0):
+    """Chance that the whole interval stays inside a margin: simulated with the interval `read` uses. `change` is the true
+    change towards the margin: 0 when nothing changed, below 0 when the version is better by that much (fewer bad answers).
     (A formula stood here until 24 Dec 2026; it promised 61 % where the interval could never be that narrow.)"""
     n, count, rng, inside = look["items"], d["groups"], random.Random(2), 0
     sd = math.sqrt(alike * differ)
     for _ in range(runs):
-        shift = [group_shift(rng, 0.0, sd, differ) for _ in range(count)]
+        shift = [group_shift(rng, -change, sd, differ) for _ in range(count)]
         groups = [[] for _ in range(count)]
         for i in range(n):
             u, g = rng.random(), i % count
             groups[g].append(float((u < (differ + shift[g]) / 2) - (u > 1 - (differ - shift[g]) / 2)))
         inside += interval([v for v in groups if v], look["p"])[1] > -margin
     return inside / runs
+
+
+def weak_bars(no_worse, bad_limit):
+    """The bars a version would often fail although it did all that was asked of it. Each is one line for the plan."""
+    out = [f"{x['name']}: 'no worse' would be shown in only {x['passes_if_equal']:.0%} of cases even when both versions are truly equal"
+           for x in no_worse if x["alike"] == ALIKE[0] and x["passes_if_equal"] < LIKELY]
+    for x in bad_limit:
+        chance, fewer = x.get("passes_if_expected", x["passes_if_unchanged"]), -x.get("expected", 0)
+        if chance < LIKELY:
+            out.append(f"{x['name']}: its limit on bad answers would fail a version with "
+                       f"{f'{fewer:.0%} fewer' if fewer else 'exactly as many'} bad answers in {1 - chance:.0%} of cases")
+    return out
 
 
 def plan(d, runs=4000):
@@ -229,8 +260,8 @@ def plan(d, runs=4000):
         raise Stop(f"With these looks {false_alarms:.1%} false alarms are to be expected when nothing changed, not 5 %. Looking more than "
                    "once needs stricter limits: for example p 0.02 at 100 items and 0.042 at 160, or one look with p 0.05.")
     useful = d["smallest_useful"]
-    chances = []
-    for alike in ALIKE:
+    chances, gains = [], any(x["claim"] == "better" for x in d["comparisons"])
+    for alike in ALIKE if gains else ():  # a design that claims no gain needs no chance of proving one
         for gain in (useful * f for f in (0.67, 1.0, 1.33)):
             if gain <= d["differ"]:
                 found, first = simulate(d, gain, alike, runs, rng, claims)
@@ -238,28 +269,147 @@ def plan(d, runs=4000):
     at_useful = {x["alike"]: x["found"] for x in chances if x["gain"] == useful}
     seconds, last = sum(d.get("seconds", {}).values()), d["looks"][-1]
     strict95, checks = [{**look, "p": 0.05} for look in d["looks"]], max(100, min(400, runs // 5))
-    return {"false_alarms": false_alarms, "chances": chances, "large_enough": at_useful.get(ALIKE[0], 0) >= 0.8,
-            "safe": at_useful.get(ALIKE[1], 0) >= 0.8,
-            "no_worse": [{"name": x["name"], "alike": a, "passes_if_equal": stays_inside(d, x["margin"], d["differ"], a, last, checks)}
-                         for x in d["comparisons"] if x["claim"] == "no worse" for a in ALIKE],
-            "bad_limit": [{"name": x["name"], "passes_if_unchanged": stays_inside(d, x["bad_margin"], d["bad_differ"], ALIKE[0], strict95[-1], checks),
-                           "at_first_look": stays_inside(d, x["bad_margin"], d["bad_differ"], ALIKE[0], strict95[0], checks)}
-                          for x in d["comparisons"] if "bad_margin" in x],
+    no_worse = [{"name": x["name"], "alike": a, "passes_if_equal": stays_inside(d, x["margin"], d["differ"], a, last, checks)}
+                for x in d["comparisons"] if x["claim"] == "no worse" for a in ALIKE]
+    bad_limit = []
+    for x in (x for x in d["comparisons"] if "bad_margin" in x):
+        def passes(look, change=0.0, x=x):
+            return stays_inside(d, x["bad_margin"], d["bad_differ"], ALIKE[0], look, checks, change)
+        bad_limit.append({"name": x["name"], "passes_if_unchanged": passes(strict95[-1]), "at_first_look": passes(strict95[0])})
+        if x.get("bad_expected"):
+            bad_limit[-1].update(expected=x["bad_expected"], passes_if_expected=passes(strict95[-1], x["bad_expected"]))
+    large_enough, weak = not gains or at_useful.get(ALIKE[0], 0) >= 0.8, weak_bars(no_worse, bad_limit)
+    return {"false_alarms": false_alarms, "chances": chances, "large_enough": large_enough,
+            "safe": not gains or at_useful.get(ALIKE[1], 0) >= 0.8, "weak_bars": weak, "ready": large_enough and not weak,
+            "no_worse": no_worse, "bad_limit": bad_limit,
             "minutes": [round(look["items"] * seconds / 60) for look in d["looks"]] if seconds else None}
 
 
 # --- judges ---------------------------------------------------------------------------------------------------------------
 
+def well_formed(d, plants, marks):
+    """Stops on planted answers that cannot test anyone: a plant twice, a truth that is no truth, a grade twice or unknown."""
+    seen = set()
+    for p in plants:
+        if p["truth"] not in TRUTHS:
+            raise Stop(f"Plant {p['item']} has the truth '{p['truth']}'. Use one of {', '.join(TRUTHS)}.")
+        if p["item"] in seen:
+            raise Stop(f"Plant {p['item']} is in the file twice. Keep one.")
+        seen.add(p["item"])
+    seen = set()
+    for m in marks:
+        if m["grade"] not in d["grades"]:
+            raise Stop(f"Unknown grade '{m['grade']}' for plant {m['item']}. The design allows {d['grades']}. Have it graded again.")
+        if (m["item"], m["judge"]) in seen:
+            raise Stop(f"Plant {m['item']} is graded twice by {m['judge']}. Keep the grade given in the packs.")
+        seen.add((m["item"], m["judge"]))
+
+
 def judge_check(d, plants, marks):
-    allowed, out = d.get("plants_allowed", 3), {}
-    for judge in sorted({m["judge"] for m in marks} | set(d.get("judges", []))):  # a judge the design names and nobody checked fails
-        got = {m["item"]: m["grade"] in d["good"] for m in marks if m["judge"] == judge}
-        ungraded = [p["item"] for p in plants if p["item"] not in got]
-        faults = [p["item"] for p in plants if p["truth"] != "good" and got.get(p["item"])]
-        refused = [p["item"] for p in plants if p["truth"] == "good" and got.get(p["item"]) is False]
-        out[judge] = {"passed": not ungraded and len(faults) <= allowed and len(refused) <= allowed,
-                      "faults_missed": faults, "good_refused": refused, "ungraded": ungraded}
+    """For each judge: did it refuse good plants, let faulty ones through, or call a bad answer something milder? A truth of
+    "bad" asks for a grade from the design's bad list: a judge who calls every wrong answer "partly" would hide a rise in
+    bad answers. Each kind of miss is allowed once in 8 plants of its kind, and never more than plants_allowed (3)."""
+    well_formed(d, plants, marks)
+    most, out = d.get("plants_allowed", 3), {}
+    good, faulty = [p["item"] for p in plants if p["truth"] == "good"], [p["item"] for p in plants if p["truth"] != "good"]
+    bad = [p["item"] for p in plants if p["truth"] == "bad"]
+    for judge in sorted({m["judge"] for m in marks} | set(d.get("judges", [])) - EXEMPT):  # a judge the design names and nobody checked fails
+        got = {m["item"]: m["grade"] for m in marks if m["judge"] == judge}
+        ungraded = [i for i in good + faulty if i not in got]
+        faults = [i for i in faulty if got.get(i) in d["good"]]
+        refused = [i for i in good if i in got and got[i] not in d["good"]]
+        mild = [i for i in bad if i in got and got[i] not in d["good"] and got[i] not in d.get("bad", [])]
+        passed = not ungraded and all(len(missed) <= min(most, len(kind) // 8)
+                                      for missed, kind in ((faults, faulty), (refused, good), (mild, bad)))
+        out[judge] = {"passed": passed, "faults_missed": faults, "good_refused": refused, "bad_not_called_bad": mild, "ungraded": ungraded}
     return out
+
+
+def unchecked_judges(d, rows, plants, marks):
+    """Why the grades cannot be trusted yet: every judge who graded, the referee included, must have passed the planted
+    answers. Empty when all did. The printed warning that this used to be was left out of the first real report."""
+    used = sorted({r["judge"] for r in rows if isinstance(r, dict) and isinstance(r.get("judge"), str)} - EXEMPT)
+    if not used:
+        return []
+    if plants is None:
+        return [f"The judges ({', '.join(used)}) were not checked with planted answers. Pass both files: --plants plants.jsonl "
+                "plant-grades.jsonl (forms: skills/compare/references/files.md). A test scored by a program names its judge \"program\"."]
+    checked, out = judge_check(d, plants, marks), []
+    count = {kind: sum(p["truth"] == kind for p in plants) for kind in TRUTHS}
+    if count["good"] < FEWEST or count["not good"] + count["bad"] < FEWEST:
+        out.append(f"There are {count['good']} good and {count['not good'] + count['bad']} faulty planted answers. A judge is tested by at "
+                   f"least {FEWEST} of each (the skill asks for 24): fewer check nothing. Plant more, in the same packs, and grade again.")
+    if count["bad"] < FEWEST and any("bad_margin" in x for x in d["comparisons"]):
+        out.append(f"The design limits bad answers, and only {count['bad']} planted answers have the truth \"bad\". Give at least {FEWEST} "
+                   f"faulty plants whose right grade is one of {d.get('bad')} the truth \"bad\": a judge who calls such answers something "
+                   "milder would hide a rise in bad answers.")
+    for judge in used:
+        r = checked.get(judge)
+        if not r or len(r["ungraded"]) == len(plants):
+            out.append(f"{judge} graded none of the planted answers. Have {judge} grade them, in the same packs as the real answers.")
+        elif not r["passed"]:
+            out.append(f"{judge} FAILED the planted answers: {len(r['faults_missed'])} faults let through, {len(r['good_refused'])} good answers "
+                       f"refused, {len(r['bad_not_called_bad'])} bad answers called something milder, {len(r['ungraded'])} not graded. Repair "
+                       "the instructions and grade again; do not draw new judges until one passes.")
+    return out
+
+
+# --- freeze ---------------------------------------------------------------------------------------------------------------
+
+def git(folder, *args):
+    """(exit code, output) of a git command in `folder`; code None when git cannot be run."""
+    try:
+        r = subprocess.run(["git", "-C", str(folder), *args], capture_output=True, text=True)
+    except OSError:
+        return None, ""
+    return r.returncode, r.stdout.strip()
+
+
+def not_frozen(design, grades):
+    """Why nothing shows that the design was fixed before the grades; empty when git shows it. The design must be committed
+    and unchanged, and the grades must be committed in the same repository in a later commit than the design's last.
+    That is evidence of the order of the commits, not of what was seen when: it stops the honest slip, not a determined
+    one. A rule kept only in prose was not checked by anything in the first real test."""
+    design = Path(design).resolve()
+    folder, name = design.parent, design.name
+    if git(folder, "rev-parse", "--is-inside-work-tree") != (0, "true"):
+        return [f"{name} is not in a git repository (or git is not installed), so nothing shows it was fixed before the grades. Keep the "
+                "test's files under git: git init, then commit the design before any grade is seen."]
+    if git(folder, "ls-files", "--error-unmatch", "--", name)[0] != 0:
+        return [f"{name} is not committed. Commit it before any grade is seen: git add {name}, then git commit. A design committed only "
+                "after its grades were seen is not frozen: say so in the report."]
+    if git(folder, "status", "--porcelain", "--", name)[1]:
+        return [f"{name} was changed after its last commit. Take the change back (git checkout -- {name}); if no grade exists yet, commit it instead."]
+    if grades:
+        grades = Path(grades).resolve()
+        if git(grades.parent, "rev-parse", "--show-toplevel") != git(folder, "rev-parse", "--show-toplevel"):
+            return [f"{grades.name} is in another repository than {name}, or in none, so git cannot show which came first. Keep the "
+                    "design and the grades in one repository."]
+        added = git(grades.parent, "log", "--diff-filter=A", "--format=%H", "--", grades.name)[1].split()
+        last = git(folder, "log", "-1", "--format=%H", "--", name)[1]
+        if not added or not last:
+            return [f"{grades.name} is not committed, so git cannot show that the design came first. Commit the grades as they were "
+                    f"made (git add {grades.name}, git commit), in a later commit than the design, and read again."]
+        if added[-1] == last:
+            return [f"{name} and {grades.name} came in with the same commit ({last[:7]}), so git cannot show that the design came first. "
+                    "Say in the report that the design was not frozen, or run it on new items with the design committed first."]
+        if git(folder, "merge-base", "--is-ancestor", last, added[-1])[0] != 0:
+            return [f"{name} was committed again ({last[:7]}) after the grades were first committed ({added[-1][:7]}). After the first grade a "
+                    f"design does not change: put back the design as it was (git log -- {name} lists its versions), or run the changed design on new items."]
+    return []
+
+
+def off_plan(d, rows, look):
+    """Why this reading is not one of the planned looks; empty when it is. Each look's limit holds only at its planned
+    size, so a reading at another size is an unplanned look, whatever number it is given."""
+    if not isinstance(look, int) or not 1 <= look <= len(d["looks"]):
+        return []  # `read` says what is wrong with the look itself
+    items, planned = len({r["item"] for r in rows if isinstance(r, dict) and "item" in r}), d["looks"][look - 1]["items"]
+    if items == planned or not items:
+        return []
+    return [f"{items} items are graded and look {look} is planned at {planned}. A reading at another size is an unplanned look: its "
+            f"limit does not hold. Read when exactly {planned} items are graded; if some could not be run, settle each as the skill says "
+            "(no answer from the version: grade it not good; the equipment failed: run it again)."]
 
 
 # --- reading --------------------------------------------------------------------------------------------------------------
@@ -412,7 +562,11 @@ def undo(judge, base, new, group, now, kind, better):
     return None, pool
 
 
-def read(d, rows, look=None):
+def read(d, rows, look=None, trial=()):
+    """The verdicts. `trial` lists why this reading cannot be a result (design not frozen, judges not checked): every
+    verdict is then marked and no action follows from it. Each comparison's `says` is the verdict with its limits, the
+    words a report uses: NOT FIRM when doubtful grades could change it, RESTS ON THE JUDGES when more undisputed grades
+    would have to be checked by hand than a person will."""
     check(d)
     if look is None and len(d["looks"]) == 1:
         look = 1
@@ -423,7 +577,8 @@ def read(d, rows, look=None):
     size = defaultdict(int)
     for g in group.values():
         size[g] += 1
-    out = {"items": len(group), "groups": len(size), "look": look, "limit": limit, "notes": [], "comparisons": []}
+    out = {"items": len(group), "groups": len(size), "look": look, "limit": limit, "notes": [], "comparisons": [], "trial": list(trial)}
+    judged, last = bool(set(d["judges"]) - EXEMPT), look == len(d["looks"])
     if len(group) != planned:
         out["notes"].append(f"{len(group)} items were graded and the design says {planned} at look {look}: say why in the report.")
     big = max(size, key=size.get)
@@ -460,7 +615,19 @@ def read(d, rows, look=None):
             if k:
                 drawn = random.Random(1).sample(pool, sample_size(len(pool), k))
                 r["undo"].append({"about": what, "grades": k, "of": len(pool), "draw": [(i, x["new"] if side else x["base"]) for side, i in drawn]})
-        r["next"] = x["if_shown"] if shown else x["if_not_shown"] if look == len(d["looks"]) else f"go on to look {look + 1}"
+        r["firm"] = r["holds_in_worst_case"]
+        limits = ["NOT FIRM"] if not r["firm"] else ["RESTS ON THE JUDGES"] if judged and any(len(u["draw"]) > BY_HAND for u in r["undo"]) else []
+        r["says"] = ", ".join([now, *limits, *(["TRIAL ONLY"] if trial else [])])
+        if trial:
+            r["next"] = "nothing yet: a trial reading is not reported and not acted on. Put right what is listed at the top, then read again"
+        elif not r["firm"] and shown and not last:
+            r["next"] = (f"go on to look {look + 1} and require both looks to pass; write that down before any grade of look {look + 1} "
+                         "exists")
+        elif not r["firm"] and (shown or last):
+            r["next"] = ("have a person settle the doubtful grades, blind, a few at a time (judge \"person\"), and read again; act only on "
+                         "a verdict that holds")
+        else:
+            r["next"] = x["if_shown"] if shown else x["if_not_shown"] if last else f"go on to look {look + 1}"
         out["comparisons"].append(r)
     return out
 
@@ -474,7 +641,8 @@ def lines(path):
 
 def show_plan(d, r):
     print(f"{d['question']}\nWhen nothing changed, this test says 'better' or 'worse' in {r['false_alarms']:.1%} of cases (aim: 5 %).")
-    print("Chance of proving a true gain (first number: items of a group are unrelated; second: much alike):")
+    if r["chances"]:
+        print("Chance of proving a true gain (first number: items of a group are unrelated; second: much alike):")
     for x in (x for x in r["chances"] if x["alike"] == ALIKE[0]):
         y = next(y for y in r["chances"] if y["alike"] == ALIKE[1] and y["gain"] == x["gain"])
         print(f"  {x['gain']:6.1%}   {x['found']:4.0%} / {y['found']:4.0%}   already at the first look {x['at_first_look']:4.0%} / {y['at_first_look']:4.0%}")
@@ -482,11 +650,20 @@ def show_plan(d, r):
         print(f"  {x['name']}: 'no worse' is shown in {x['passes_if_equal']:.0%} of cases when both are truly equal (alike {x['alike']})")
     for x in r["bad_limit"]:
         print(f"  {x['name']}: its limit on bad answers lets a version with exactly as many bad answers pass in {x['passes_if_unchanged']:.0%} of cases "
-              f"({x['at_first_look']:.0%} at the first look). This comes on top of the chances above; a version with fewer passes more often.")
+              f"({x['at_first_look']:.0%} at the first look)" + (f", and one with {-x['expected']:.0%} fewer, as the design expects, in "
+                                                                 f"{x['passes_if_expected']:.0%}" if "expected" in x else "")
+              + ". This comes on top of the chances above; a version with fewer passes more often.")
     if r["minutes"]:
         print("Machine time to each look, minutes:", ", ".join(map(str, r["minutes"])))
     if not r["large_enough"]:
         print("TOO SMALL for the smallest gain worth having: add groups first, then items, or test something with a larger effect.")
+    elif r["weak_bars"]:
+        print("NOT READY: large enough for the gain, but a version that does all that is asked of it would often fail:")
+        for bar in r["weak_bars"]:
+            print(f"  {bar}")
+        print("Next: add groups first, then items, until each is met in 80 % of cases. When that size cannot be afforded: leave a 'no worse' "
+              "comparison out; for a limit on bad answers, set bad_expected to the fall you expect (-0.05 for 5 points fewer), now and with "
+              "your reason in the design. Do not widen a margin to fit.")
     elif not r["safe"]:
         print("Large enough only when items of a group are unrelated. More groups help most; else say so in the report.")
     else:
@@ -494,10 +671,14 @@ def show_plan(d, r):
 
 
 def show_read(d, r):
+    if r["trial"]:
+        print("TRIAL ONLY, not a result. Do not report or act on what follows:")
+        for why in r["trial"]:
+            print(f"  - {why}")
     print(f"{r['items']} items in {r['groups']} groups, look {r['look']} of {len(d['looks'])}, limit p < {r['limit']}")
     for x in r["comparisons"]:
         b, n = x["base"], x["new"]
-        print(f"\n{x['name']}: {n} against {b}: {x['verdict']}: {x['why']}")
+        print(f"\n{x['name']}: {n} against {b}: {x['says']}: {x['why']}")
         print(f"  good {x['good'][n]:g} against {x['good'][b]:g}: {x['difference']:+.1%} [{x['low']:+.1%} to {x['high']:+.1%}], p {x['p']:.4f}, "
               f"corrected {x['p_corrected']:.4f}")
         if d.get("bad"):
@@ -507,17 +688,15 @@ def show_read(d, r):
                                                          "nobody needs to settle them." if x["doubtful"] else "."))
         else:
             print(f"  {x['doubtful']} doubtful grades could change the verdict. Have a person settle them, blind, a few at a time; add each as a line "
-                  f"with judge \"person\" and read again: {x['ask_a_person_about'][:12]}")
+                  f"with judge \"person\" and read again. {'The first 12' if x['doubtful'] > 12 else 'They are'}: {x['ask_a_person_about'][:12]}")
         for u in x["undo"]:
             n = len(u["draw"])
             print(f"  Undisputed grades, {u['about']}: {u['grades']} of {u['of']} wrong ones, or fewer, would undo the verdict. A person who checks {n} drawn at "
-                  "random meets one in 95 % of such cases. " + (f"Check these: {u['draw']}" if n <= 10 else "That is more than 10: say 'rests on the "
-                                                                "judges', or ask for that time."))
+                  "random meets one in 95 % of such cases. " + (f"Check these: {u['draw']}" if n <= BY_HAND else f"That is more than {BY_HAND}, so "
+                                                                "the verdict RESTS ON THE JUDGES: report it in those words, or have a person check that many."))
         print(f"  Next: {x['next']}")
     for note in r["notes"]:
         print("Note:", note)
-    if d["judges"] != ["program"]:
-        print("Note: this holds only if every judge passed `compare.py judges`; say in the report that each did.")
 
 
 def main(argv=None):
@@ -530,6 +709,10 @@ def main(argv=None):
             s.add_argument(f)
         if name == "read":
             s.add_argument("--look", type=int, help="which of the planned looks this is; needed when there is more than one")
+            s.add_argument("--plants", nargs=2, metavar=("PLANTS", "PLANT_GRADES"),
+                           help="the planted answers and the judges' grades of them; needed unless a program did the scoring")
+            s.add_argument("--trial", action="store_true",
+                           help="show the numbers although the design is not frozen or the judges are not checked; every verdict is marked TRIAL ONLY")
     a = ap.parse_args(argv)
     try:
         with open(a.design, encoding="utf-8-sig") as f:
@@ -537,14 +720,30 @@ def main(argv=None):
         if a.what == "plan":
             r = plan(d)
             show_plan(d, r)
-            return 0 if r["large_enough"] else 1
+            return 0 if r["ready"] else 1
         if a.what == "read":
-            show_read(d, read(d, lines(a.grades), a.look))
-            return 0
+            rows = lines(a.grades)
+            plants, marks = map(lines, a.plants) if a.plants else (None, None)
+            check(d)
+            look = 1 if a.look is None and len(d["looks"]) == 1 else a.look
+            faults = not_frozen(a.design, a.grades) + off_plan(d, rows, look) + unchecked_judges(d, rows, plants, marks)
+            if faults and not a.trial:
+                raise Stop("this reading cannot stand as a result:\n" + "\n".join(f"  - {x}" for x in faults) + "\nPut these right and read again. "
+                           "To see the numbers meanwhile, add --trial: every verdict is then marked TRIAL ONLY, not to be reported or acted on.")
+            trial = faults or (["--trial was given: nothing is wrong with the design or the judges, read again without it for the result"]
+                               if a.trial else [])
+            r = read(d, rows, a.look, trial)
+            show_read(d, r)
+            if plants is not None and not faults:
+                print(f"Judges, on {len(plants)} planted answers: " + "; ".join(
+                    f"{j} let {len(c['faults_missed'])} faults through, refused {len(c['good_refused'])} good ones and called "
+                    f"{len(c['bad_not_called_bad'])} bad ones something milder" for j, c in judge_check(d, plants, marks).items()))
+            return 0 if not trial and all(x["firm"] for x in r["comparisons"]) else 1
         result = judge_check(d, lines(a.plants), lines(a.grades))
         for judge, r in result.items():
             print(f"{judge}: {'PASSED' if r['passed'] else 'FAILED'}; faults let through {len(r['faults_missed'])} {r['faults_missed']}, "
-                  f"good answers refused {len(r['good_refused'])} {r['good_refused']}, not graded {len(r['ungraded'])}")
+                  f"good answers refused {len(r['good_refused'])} {r['good_refused']}, bad answers called something milder "
+                  f"{len(r['bad_not_called_bad'])} {r['bad_not_called_bad']}, not graded {len(r['ungraded'])}")
         if result and all(r["passed"] for r in result.values()):
             return 0
         print("Next: read the misses beside the answers, repair the instructions and grade again. Do not draw new judges until one passes.")

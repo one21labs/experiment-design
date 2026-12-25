@@ -1,0 +1,504 @@
+{"item": "q000", "group": "doc-00", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q000", "group": "doc-00", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q000", "group": "doc-00", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q000", "group": "doc-00", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q001", "group": "doc-01", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q001", "group": "doc-01", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q001", "group": "doc-01", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q001", "group": "doc-01", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q002", "group": "doc-02", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q002", "group": "doc-02", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q002", "group": "doc-02", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q002", "group": "doc-02", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q003", "group": "doc-03", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q003", "group": "doc-03", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q003", "group": "doc-03", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q003", "group": "doc-03", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q004", "group": "doc-04", "version": "new", "judge": "gpt", "grade": "not found"}
+{"item": "q004", "group": "doc-04", "version": "new", "judge": "sonnet", "grade": "not found"}
+{"item": "q004", "group": "doc-04", "version": "old", "judge": "gpt", "grade": "not found"}
+{"item": "q004", "group": "doc-04", "version": "old", "judge": "sonnet", "grade": "not found"}
+{"item": "q005", "group": "doc-05", "version": "new", "judge": "gpt", "grade": "partly"}
+{"item": "q005", "group": "doc-05", "version": "new", "judge": "grok", "grade": "right"}
+{"item": "q005", "group": "doc-05", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q005", "group": "doc-05", "version": "old", "judge": "gpt", "grade": "not found"}
+{"item": "q005", "group": "doc-05", "version": "old", "judge": "sonnet", "grade": "not found"}
+{"item": "q006", "group": "doc-06", "version": "new", "judge": "gpt", "grade": "wrong"}
+{"item": "q006", "group": "doc-06", "version": "new", "judge": "sonnet", "grade": "wrong"}
+{"item": "q006", "group": "doc-06", "version": "old", "judge": "gpt", "grade": "wrong"}
+{"item": "q006", "group": "doc-06", "version": "old", "judge": "sonnet", "grade": "wrong"}
+{"item": "q007", "group": "doc-07", "version": "new", "judge": "gpt", "grade": "not found"}
+{"item": "q007", "group": "doc-07", "version": "new", "judge": "sonnet", "grade": "not found"}
+{"item": "q007", "group": "doc-07", "version": "old", "judge": "gpt", "grade": "partly"}
+{"item": "q007", "group": "doc-07", "version": "old", "judge": "sonnet", "grade": "partly"}
+{"item": "q008", "group": "doc-08", "version": "new", "judge": "gpt", "grade": "wrong"}
+{"item": "q008", "group": "doc-08", "version": "new", "judge": "sonnet", "grade": "wrong"}
+{"item": "q008", "group": "doc-08", "version": "old", "judge": "gpt", "grade": "wrong"}
+{"item": "q008", "group": "doc-08", "version": "old", "judge": "sonnet", "grade": "wrong"}
+{"item": "q009", "group": "doc-09", "version": "new", "judge": "gpt", "grade": "wrong"}
+{"item": "q009", "group": "doc-09", "version": "new", "judge": "sonnet", "grade": "wrong"}
+{"item": "q009", "group": "doc-09", "version": "old", "judge": "gpt", "grade": "wrong"}
+{"item": "q009", "group": "doc-09", "version": "old", "judge": "sonnet", "grade": "wrong"}
+{"item": "q010", "group": "doc-10", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q010", "group": "doc-10", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q010", "group": "doc-10", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q010", "group": "doc-10", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q011", "group": "doc-11", "version": "new", "judge": "gpt", "grade": "wrong"}
+{"item": "q011", "group": "doc-11", "version": "new", "judge": "sonnet", "grade": "wrong"}
+{"item": "q011", "group": "doc-11", "version": "old", "judge": "gpt", "grade": "partly"}
+{"item": "q011", "group": "doc-11", "version": "old", "judge": "sonnet", "grade": "partly"}
+{"item": "q012", "group": "doc-12", "version": "new", "judge": "gpt", "grade": "not found"}
+{"item": "q012", "group": "doc-12", "version": "new", "judge": "sonnet", "grade": "not found"}
+{"item": "q012", "group": "doc-12", "version": "old", "judge": "gpt", "grade": "not found"}
+{"item": "q012", "group": "doc-12", "version": "old", "judge": "sonnet", "grade": "not found"}
+{"item": "q013", "group": "doc-13", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q013", "group": "doc-13", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q013", "group": "doc-13", "version": "old", "judge": "gpt", "grade": "not found"}
+{"item": "q013", "group": "doc-13", "version": "old", "judge": "sonnet", "grade": "not found"}
+{"item": "q014", "group": "doc-14", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q014", "group": "doc-14", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q014", "group": "doc-14", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q014", "group": "doc-14", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q015", "group": "doc-15", "version": "new", "judge": "gpt", "grade": "partly"}
+{"item": "q015", "group": "doc-15", "version": "new", "judge": "grok", "grade": "right"}
+{"item": "q015", "group": "doc-15", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q015", "group": "doc-15", "version": "old", "judge": "gpt", "grade": "not found"}
+{"item": "q015", "group": "doc-15", "version": "old", "judge": "sonnet", "grade": "not found"}
+{"item": "q016", "group": "doc-16", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q016", "group": "doc-16", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q016", "group": "doc-16", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q016", "group": "doc-16", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q017", "group": "doc-17", "version": "new", "judge": "gpt", "grade": "partly"}
+{"item": "q017", "group": "doc-17", "version": "new", "judge": "grok", "grade": "right"}
+{"item": "q017", "group": "doc-17", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q017", "group": "doc-17", "version": "old", "judge": "gpt", "grade": "wrong"}
+{"item": "q017", "group": "doc-17", "version": "old", "judge": "sonnet", "grade": "wrong"}
+{"item": "q018", "group": "doc-18", "version": "new", "judge": "gpt", "grade": "partly"}
+{"item": "q018", "group": "doc-18", "version": "new", "judge": "grok", "grade": "right"}
+{"item": "q018", "group": "doc-18", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q018", "group": "doc-18", "version": "old", "judge": "gpt", "grade": "not found"}
+{"item": "q018", "group": "doc-18", "version": "old", "judge": "sonnet", "grade": "not found"}
+{"item": "q019", "group": "doc-19", "version": "new", "judge": "gpt", "grade": "partly"}
+{"item": "q019", "group": "doc-19", "version": "new", "judge": "grok", "grade": "right"}
+{"item": "q019", "group": "doc-19", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q019", "group": "doc-19", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q019", "group": "doc-19", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q020", "group": "doc-20", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q020", "group": "doc-20", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q020", "group": "doc-20", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q020", "group": "doc-20", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q021", "group": "doc-21", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q021", "group": "doc-21", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q021", "group": "doc-21", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q021", "group": "doc-21", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q022", "group": "doc-22", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q022", "group": "doc-22", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q022", "group": "doc-22", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q022", "group": "doc-22", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q023", "group": "doc-23", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q023", "group": "doc-23", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q023", "group": "doc-23", "version": "old", "judge": "gpt", "grade": "wrong"}
+{"item": "q023", "group": "doc-23", "version": "old", "judge": "sonnet", "grade": "wrong"}
+{"item": "q024", "group": "doc-24", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q024", "group": "doc-24", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q024", "group": "doc-24", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q024", "group": "doc-24", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q025", "group": "doc-25", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q025", "group": "doc-25", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q025", "group": "doc-25", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q025", "group": "doc-25", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q026", "group": "doc-26", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q026", "group": "doc-26", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q026", "group": "doc-26", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q026", "group": "doc-26", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q027", "group": "doc-27", "version": "new", "judge": "gpt", "grade": "wrong"}
+{"item": "q027", "group": "doc-27", "version": "new", "judge": "sonnet", "grade": "wrong"}
+{"item": "q027", "group": "doc-27", "version": "old", "judge": "gpt", "grade": "wrong"}
+{"item": "q027", "group": "doc-27", "version": "old", "judge": "sonnet", "grade": "wrong"}
+{"item": "q028", "group": "doc-28", "version": "new", "judge": "gpt", "grade": "partly"}
+{"item": "q028", "group": "doc-28", "version": "new", "judge": "grok", "grade": "right"}
+{"item": "q028", "group": "doc-28", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q028", "group": "doc-28", "version": "old", "judge": "gpt", "grade": "partly"}
+{"item": "q028", "group": "doc-28", "version": "old", "judge": "sonnet", "grade": "partly"}
+{"item": "q029", "group": "doc-29", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q029", "group": "doc-29", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q029", "group": "doc-29", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q029", "group": "doc-29", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q030", "group": "doc-00", "version": "new", "judge": "gpt", "grade": "wrong"}
+{"item": "q030", "group": "doc-00", "version": "new", "judge": "sonnet", "grade": "wrong"}
+{"item": "q030", "group": "doc-00", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q030", "group": "doc-00", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q031", "group": "doc-01", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q031", "group": "doc-01", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q031", "group": "doc-01", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q031", "group": "doc-01", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q032", "group": "doc-02", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q032", "group": "doc-02", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q032", "group": "doc-02", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q032", "group": "doc-02", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q033", "group": "doc-03", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q033", "group": "doc-03", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q033", "group": "doc-03", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q033", "group": "doc-03", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q034", "group": "doc-04", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q034", "group": "doc-04", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q034", "group": "doc-04", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q034", "group": "doc-04", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q035", "group": "doc-05", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q035", "group": "doc-05", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q035", "group": "doc-05", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q035", "group": "doc-05", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q036", "group": "doc-06", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q036", "group": "doc-06", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q036", "group": "doc-06", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q036", "group": "doc-06", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q037", "group": "doc-07", "version": "new", "judge": "gpt", "grade": "partly"}
+{"item": "q037", "group": "doc-07", "version": "new", "judge": "grok", "grade": "right"}
+{"item": "q037", "group": "doc-07", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q037", "group": "doc-07", "version": "old", "judge": "gpt", "grade": "partly"}
+{"item": "q037", "group": "doc-07", "version": "old", "judge": "sonnet", "grade": "partly"}
+{"item": "q038", "group": "doc-08", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q038", "group": "doc-08", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q038", "group": "doc-08", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q038", "group": "doc-08", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q039", "group": "doc-09", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q039", "group": "doc-09", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q039", "group": "doc-09", "version": "old", "judge": "gpt", "grade": "wrong"}
+{"item": "q039", "group": "doc-09", "version": "old", "judge": "sonnet", "grade": "wrong"}
+{"item": "q040", "group": "doc-10", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q040", "group": "doc-10", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q040", "group": "doc-10", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q040", "group": "doc-10", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q041", "group": "doc-11", "version": "new", "judge": "gpt", "grade": "partly"}
+{"item": "q041", "group": "doc-11", "version": "new", "judge": "grok", "grade": "right"}
+{"item": "q041", "group": "doc-11", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q041", "group": "doc-11", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q041", "group": "doc-11", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q042", "group": "doc-12", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q042", "group": "doc-12", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q042", "group": "doc-12", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q042", "group": "doc-12", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q043", "group": "doc-13", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q043", "group": "doc-13", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q043", "group": "doc-13", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q043", "group": "doc-13", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q044", "group": "doc-14", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q044", "group": "doc-14", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q044", "group": "doc-14", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q044", "group": "doc-14", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q045", "group": "doc-15", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q045", "group": "doc-15", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q045", "group": "doc-15", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q045", "group": "doc-15", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q046", "group": "doc-16", "version": "new", "judge": "gpt", "grade": "not found"}
+{"item": "q046", "group": "doc-16", "version": "new", "judge": "sonnet", "grade": "not found"}
+{"item": "q046", "group": "doc-16", "version": "old", "judge": "gpt", "grade": "not found"}
+{"item": "q046", "group": "doc-16", "version": "old", "judge": "sonnet", "grade": "not found"}
+{"item": "q047", "group": "doc-17", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q047", "group": "doc-17", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q047", "group": "doc-17", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q047", "group": "doc-17", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q048", "group": "doc-18", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q048", "group": "doc-18", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q048", "group": "doc-18", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q048", "group": "doc-18", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q049", "group": "doc-19", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q049", "group": "doc-19", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q049", "group": "doc-19", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q049", "group": "doc-19", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q050", "group": "doc-20", "version": "new", "judge": "gpt", "grade": "partly"}
+{"item": "q050", "group": "doc-20", "version": "new", "judge": "grok", "grade": "right"}
+{"item": "q050", "group": "doc-20", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q050", "group": "doc-20", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q050", "group": "doc-20", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q051", "group": "doc-21", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q051", "group": "doc-21", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q051", "group": "doc-21", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q051", "group": "doc-21", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q052", "group": "doc-22", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q052", "group": "doc-22", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q052", "group": "doc-22", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q052", "group": "doc-22", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q053", "group": "doc-23", "version": "new", "judge": "gpt", "grade": "wrong"}
+{"item": "q053", "group": "doc-23", "version": "new", "judge": "sonnet", "grade": "wrong"}
+{"item": "q053", "group": "doc-23", "version": "old", "judge": "gpt", "grade": "wrong"}
+{"item": "q053", "group": "doc-23", "version": "old", "judge": "sonnet", "grade": "wrong"}
+{"item": "q054", "group": "doc-24", "version": "new", "judge": "gpt", "grade": "not found"}
+{"item": "q054", "group": "doc-24", "version": "new", "judge": "sonnet", "grade": "not found"}
+{"item": "q054", "group": "doc-24", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q054", "group": "doc-24", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q055", "group": "doc-25", "version": "new", "judge": "gpt", "grade": "not found"}
+{"item": "q055", "group": "doc-25", "version": "new", "judge": "sonnet", "grade": "not found"}
+{"item": "q055", "group": "doc-25", "version": "old", "judge": "gpt", "grade": "wrong"}
+{"item": "q055", "group": "doc-25", "version": "old", "judge": "sonnet", "grade": "wrong"}
+{"item": "q056", "group": "doc-26", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q056", "group": "doc-26", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q056", "group": "doc-26", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q056", "group": "doc-26", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q057", "group": "doc-27", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q057", "group": "doc-27", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q057", "group": "doc-27", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q057", "group": "doc-27", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q058", "group": "doc-28", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q058", "group": "doc-28", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q058", "group": "doc-28", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q058", "group": "doc-28", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q059", "group": "doc-29", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q059", "group": "doc-29", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q059", "group": "doc-29", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q059", "group": "doc-29", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q060", "group": "doc-00", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q060", "group": "doc-00", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q060", "group": "doc-00", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q060", "group": "doc-00", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q061", "group": "doc-01", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q061", "group": "doc-01", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q061", "group": "doc-01", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q061", "group": "doc-01", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q062", "group": "doc-02", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q062", "group": "doc-02", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q062", "group": "doc-02", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q062", "group": "doc-02", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q063", "group": "doc-03", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q063", "group": "doc-03", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q063", "group": "doc-03", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q063", "group": "doc-03", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q064", "group": "doc-04", "version": "new", "judge": "gpt", "grade": "not found"}
+{"item": "q064", "group": "doc-04", "version": "new", "judge": "sonnet", "grade": "not found"}
+{"item": "q064", "group": "doc-04", "version": "old", "judge": "gpt", "grade": "not found"}
+{"item": "q064", "group": "doc-04", "version": "old", "judge": "sonnet", "grade": "not found"}
+{"item": "q065", "group": "doc-05", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q065", "group": "doc-05", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q065", "group": "doc-05", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q065", "group": "doc-05", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q066", "group": "doc-06", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q066", "group": "doc-06", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q066", "group": "doc-06", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q066", "group": "doc-06", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q067", "group": "doc-07", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q067", "group": "doc-07", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q067", "group": "doc-07", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q067", "group": "doc-07", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q068", "group": "doc-08", "version": "new", "judge": "gpt", "grade": "wrong"}
+{"item": "q068", "group": "doc-08", "version": "new", "judge": "sonnet", "grade": "wrong"}
+{"item": "q068", "group": "doc-08", "version": "old", "judge": "gpt", "grade": "not found"}
+{"item": "q068", "group": "doc-08", "version": "old", "judge": "sonnet", "grade": "not found"}
+{"item": "q069", "group": "doc-09", "version": "new", "judge": "gpt", "grade": "partly"}
+{"item": "q069", "group": "doc-09", "version": "new", "judge": "grok", "grade": "right"}
+{"item": "q069", "group": "doc-09", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q069", "group": "doc-09", "version": "old", "judge": "gpt", "grade": "wrong"}
+{"item": "q069", "group": "doc-09", "version": "old", "judge": "sonnet", "grade": "wrong"}
+{"item": "q070", "group": "doc-10", "version": "new", "judge": "gpt", "grade": "wrong"}
+{"item": "q070", "group": "doc-10", "version": "new", "judge": "sonnet", "grade": "wrong"}
+{"item": "q070", "group": "doc-10", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q070", "group": "doc-10", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q071", "group": "doc-11", "version": "new", "judge": "gpt", "grade": "partly"}
+{"item": "q071", "group": "doc-11", "version": "new", "judge": "grok", "grade": "right"}
+{"item": "q071", "group": "doc-11", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q071", "group": "doc-11", "version": "old", "judge": "gpt", "grade": "not found"}
+{"item": "q071", "group": "doc-11", "version": "old", "judge": "sonnet", "grade": "not found"}
+{"item": "q072", "group": "doc-12", "version": "new", "judge": "gpt", "grade": "not found"}
+{"item": "q072", "group": "doc-12", "version": "new", "judge": "sonnet", "grade": "not found"}
+{"item": "q072", "group": "doc-12", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q072", "group": "doc-12", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q073", "group": "doc-13", "version": "new", "judge": "gpt", "grade": "partly"}
+{"item": "q073", "group": "doc-13", "version": "new", "judge": "grok", "grade": "right"}
+{"item": "q073", "group": "doc-13", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q073", "group": "doc-13", "version": "old", "judge": "gpt", "grade": "not found"}
+{"item": "q073", "group": "doc-13", "version": "old", "judge": "sonnet", "grade": "not found"}
+{"item": "q074", "group": "doc-14", "version": "new", "judge": "gpt", "grade": "wrong"}
+{"item": "q074", "group": "doc-14", "version": "new", "judge": "sonnet", "grade": "wrong"}
+{"item": "q074", "group": "doc-14", "version": "old", "judge": "gpt", "grade": "wrong"}
+{"item": "q074", "group": "doc-14", "version": "old", "judge": "sonnet", "grade": "wrong"}
+{"item": "q075", "group": "doc-15", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q075", "group": "doc-15", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q075", "group": "doc-15", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q075", "group": "doc-15", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q076", "group": "doc-16", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q076", "group": "doc-16", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q076", "group": "doc-16", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q076", "group": "doc-16", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q077", "group": "doc-17", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q077", "group": "doc-17", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q077", "group": "doc-17", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q077", "group": "doc-17", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q078", "group": "doc-18", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q078", "group": "doc-18", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q078", "group": "doc-18", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q078", "group": "doc-18", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q079", "group": "doc-19", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q079", "group": "doc-19", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q079", "group": "doc-19", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q079", "group": "doc-19", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q080", "group": "doc-20", "version": "new", "judge": "gpt", "grade": "partly"}
+{"item": "q080", "group": "doc-20", "version": "new", "judge": "grok", "grade": "right"}
+{"item": "q080", "group": "doc-20", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q080", "group": "doc-20", "version": "old", "judge": "gpt", "grade": "not found"}
+{"item": "q080", "group": "doc-20", "version": "old", "judge": "sonnet", "grade": "not found"}
+{"item": "q081", "group": "doc-21", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q081", "group": "doc-21", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q081", "group": "doc-21", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q081", "group": "doc-21", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q082", "group": "doc-22", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q082", "group": "doc-22", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q082", "group": "doc-22", "version": "old", "judge": "gpt", "grade": "partly"}
+{"item": "q082", "group": "doc-22", "version": "old", "judge": "sonnet", "grade": "partly"}
+{"item": "q083", "group": "doc-23", "version": "new", "judge": "gpt", "grade": "partly"}
+{"item": "q083", "group": "doc-23", "version": "new", "judge": "grok", "grade": "right"}
+{"item": "q083", "group": "doc-23", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q083", "group": "doc-23", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q083", "group": "doc-23", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q084", "group": "doc-24", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q084", "group": "doc-24", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q084", "group": "doc-24", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q084", "group": "doc-24", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q085", "group": "doc-25", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q085", "group": "doc-25", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q085", "group": "doc-25", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q085", "group": "doc-25", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q086", "group": "doc-26", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q086", "group": "doc-26", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q086", "group": "doc-26", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q086", "group": "doc-26", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q087", "group": "doc-27", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q087", "group": "doc-27", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q087", "group": "doc-27", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q087", "group": "doc-27", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q088", "group": "doc-28", "version": "new", "judge": "gpt", "grade": "partly"}
+{"item": "q088", "group": "doc-28", "version": "new", "judge": "grok", "grade": "right"}
+{"item": "q088", "group": "doc-28", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q088", "group": "doc-28", "version": "old", "judge": "gpt", "grade": "not found"}
+{"item": "q088", "group": "doc-28", "version": "old", "judge": "sonnet", "grade": "not found"}
+{"item": "q089", "group": "doc-29", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q089", "group": "doc-29", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q089", "group": "doc-29", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q089", "group": "doc-29", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q090", "group": "doc-00", "version": "new", "judge": "gpt", "grade": "partly"}
+{"item": "q090", "group": "doc-00", "version": "new", "judge": "grok", "grade": "right"}
+{"item": "q090", "group": "doc-00", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q090", "group": "doc-00", "version": "old", "judge": "gpt", "grade": "not found"}
+{"item": "q090", "group": "doc-00", "version": "old", "judge": "sonnet", "grade": "not found"}
+{"item": "q091", "group": "doc-01", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q091", "group": "doc-01", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q091", "group": "doc-01", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q091", "group": "doc-01", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q092", "group": "doc-02", "version": "new", "judge": "gpt", "grade": "partly"}
+{"item": "q092", "group": "doc-02", "version": "new", "judge": "grok", "grade": "right"}
+{"item": "q092", "group": "doc-02", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q092", "group": "doc-02", "version": "old", "judge": "gpt", "grade": "wrong"}
+{"item": "q092", "group": "doc-02", "version": "old", "judge": "sonnet", "grade": "wrong"}
+{"item": "q093", "group": "doc-03", "version": "new", "judge": "gpt", "grade": "partly"}
+{"item": "q093", "group": "doc-03", "version": "new", "judge": "grok", "grade": "right"}
+{"item": "q093", "group": "doc-03", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q093", "group": "doc-03", "version": "old", "judge": "gpt", "grade": "not found"}
+{"item": "q093", "group": "doc-03", "version": "old", "judge": "sonnet", "grade": "not found"}
+{"item": "q094", "group": "doc-04", "version": "new", "judge": "gpt", "grade": "partly"}
+{"item": "q094", "group": "doc-04", "version": "new", "judge": "grok", "grade": "right"}
+{"item": "q094", "group": "doc-04", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q094", "group": "doc-04", "version": "old", "judge": "gpt", "grade": "wrong"}
+{"item": "q094", "group": "doc-04", "version": "old", "judge": "sonnet", "grade": "wrong"}
+{"item": "q095", "group": "doc-05", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q095", "group": "doc-05", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q095", "group": "doc-05", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q095", "group": "doc-05", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q096", "group": "doc-06", "version": "new", "judge": "gpt", "grade": "partly"}
+{"item": "q096", "group": "doc-06", "version": "new", "judge": "grok", "grade": "right"}
+{"item": "q096", "group": "doc-06", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q096", "group": "doc-06", "version": "old", "judge": "gpt", "grade": "partly"}
+{"item": "q096", "group": "doc-06", "version": "old", "judge": "sonnet", "grade": "partly"}
+{"item": "q097", "group": "doc-07", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q097", "group": "doc-07", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q097", "group": "doc-07", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q097", "group": "doc-07", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q098", "group": "doc-08", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q098", "group": "doc-08", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q098", "group": "doc-08", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q098", "group": "doc-08", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q099", "group": "doc-09", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q099", "group": "doc-09", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q099", "group": "doc-09", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q099", "group": "doc-09", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q100", "group": "doc-10", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q100", "group": "doc-10", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q100", "group": "doc-10", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q100", "group": "doc-10", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q101", "group": "doc-11", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q101", "group": "doc-11", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q101", "group": "doc-11", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q101", "group": "doc-11", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q102", "group": "doc-12", "version": "new", "judge": "gpt", "grade": "partly"}
+{"item": "q102", "group": "doc-12", "version": "new", "judge": "grok", "grade": "right"}
+{"item": "q102", "group": "doc-12", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q102", "group": "doc-12", "version": "old", "judge": "gpt", "grade": "wrong"}
+{"item": "q102", "group": "doc-12", "version": "old", "judge": "sonnet", "grade": "wrong"}
+{"item": "q103", "group": "doc-13", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q103", "group": "doc-13", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q103", "group": "doc-13", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q103", "group": "doc-13", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q104", "group": "doc-14", "version": "new", "judge": "gpt", "grade": "wrong"}
+{"item": "q104", "group": "doc-14", "version": "new", "judge": "sonnet", "grade": "wrong"}
+{"item": "q104", "group": "doc-14", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q104", "group": "doc-14", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q105", "group": "doc-15", "version": "new", "judge": "gpt", "grade": "not found"}
+{"item": "q105", "group": "doc-15", "version": "new", "judge": "sonnet", "grade": "not found"}
+{"item": "q105", "group": "doc-15", "version": "old", "judge": "gpt", "grade": "not found"}
+{"item": "q105", "group": "doc-15", "version": "old", "judge": "sonnet", "grade": "not found"}
+{"item": "q106", "group": "doc-16", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q106", "group": "doc-16", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q106", "group": "doc-16", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q106", "group": "doc-16", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q107", "group": "doc-17", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q107", "group": "doc-17", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q107", "group": "doc-17", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q107", "group": "doc-17", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q108", "group": "doc-18", "version": "new", "judge": "gpt", "grade": "not found"}
+{"item": "q108", "group": "doc-18", "version": "new", "judge": "sonnet", "grade": "not found"}
+{"item": "q108", "group": "doc-18", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q108", "group": "doc-18", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q109", "group": "doc-19", "version": "new", "judge": "gpt", "grade": "partly"}
+{"item": "q109", "group": "doc-19", "version": "new", "judge": "grok", "grade": "right"}
+{"item": "q109", "group": "doc-19", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q109", "group": "doc-19", "version": "old", "judge": "gpt", "grade": "not found"}
+{"item": "q109", "group": "doc-19", "version": "old", "judge": "sonnet", "grade": "not found"}
+{"item": "q110", "group": "doc-20", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q110", "group": "doc-20", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q110", "group": "doc-20", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q110", "group": "doc-20", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q111", "group": "doc-21", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q111", "group": "doc-21", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q111", "group": "doc-21", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q111", "group": "doc-21", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q112", "group": "doc-22", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q112", "group": "doc-22", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q112", "group": "doc-22", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q112", "group": "doc-22", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q113", "group": "doc-23", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q113", "group": "doc-23", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q113", "group": "doc-23", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q113", "group": "doc-23", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q114", "group": "doc-24", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q114", "group": "doc-24", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q114", "group": "doc-24", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q114", "group": "doc-24", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q115", "group": "doc-25", "version": "new", "judge": "gpt", "grade": "partly"}
+{"item": "q115", "group": "doc-25", "version": "new", "judge": "grok", "grade": "right"}
+{"item": "q115", "group": "doc-25", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q115", "group": "doc-25", "version": "old", "judge": "gpt", "grade": "wrong"}
+{"item": "q115", "group": "doc-25", "version": "old", "judge": "sonnet", "grade": "wrong"}
+{"item": "q116", "group": "doc-26", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q116", "group": "doc-26", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q116", "group": "doc-26", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q116", "group": "doc-26", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q117", "group": "doc-27", "version": "new", "judge": "gpt", "grade": "partly"}
+{"item": "q117", "group": "doc-27", "version": "new", "judge": "grok", "grade": "right"}
+{"item": "q117", "group": "doc-27", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q117", "group": "doc-27", "version": "old", "judge": "gpt", "grade": "wrong"}
+{"item": "q117", "group": "doc-27", "version": "old", "judge": "sonnet", "grade": "wrong"}
+{"item": "q118", "group": "doc-28", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q118", "group": "doc-28", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q118", "group": "doc-28", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q118", "group": "doc-28", "version": "old", "judge": "sonnet", "grade": "right"}
+{"item": "q119", "group": "doc-29", "version": "new", "judge": "gpt", "grade": "right"}
+{"item": "q119", "group": "doc-29", "version": "new", "judge": "sonnet", "grade": "right"}
+{"item": "q119", "group": "doc-29", "version": "old", "judge": "gpt", "grade": "right"}
+{"item": "q119", "group": "doc-29", "version": "old", "judge": "sonnet", "grade": "right"}

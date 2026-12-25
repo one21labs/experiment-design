@@ -20,6 +20,9 @@
 }
 ```
 
+`plan` calls this example NOT READY, on purpose: at 160 items D2 would be shown in only 61 % of cases when both models are truly
+equal, and each limit on bad answers would fail an unchanged version about half the time. Section 4 of the skill says what to do then.
+
 - `differ`: share of items that are good in one version and not in the other. Take it from an earlier test; 0.2 to 0.35 is common
   between versions, 0.05 to 0.10 between two runs of the same one. Shares, margins and gains are fractions: 0.05 is 5 points.
 - `looks`: one entry when you look once (`"p": 0.05`). `plan` refuses limits that give too many false alarms together.
@@ -28,6 +31,8 @@
 - `bad_margin` (optional, advised): the 95 % interval for more bad answers must end below it (95 % at every look: this limit is not
   made stricter for several looks). It needs `bad` and `bad_differ`, the share
   of items that are bad in one version and not in the other (0.10 when unknown).
+- `bad_expected` (optional, in a comparison): the fall in bad answers you expect, below zero (`-0.05` for 5 points fewer). `plan` then
+  shows how often the limit is met at that fall. Set it before the run, with your reason, never to make a plan pass.
 - `seconds` (optional): machine seconds for one item, for the time estimate.
 
 ## grades.jsonl: one line for each item, version and judge
@@ -45,7 +50,24 @@ of a person (judge `person`) have the same form and are needed only for split or
 {"item": "plant-04", "truth": "not good", "changed": "unit: bar -> kPa"}
 ```
 
-`truth` is `good` or `not good`. Their grades have the same form as above, in a file of their own.
+`truth` is `good`, `not good` or `bad`. A `bad` plant must get one of the design's bad grades: a judge who calls a wrong answer
+"partly" would hide a rise in bad answers. Their grades have the same form as above (item, judge, grade), in a file of their own.
+Both files go to `judges`, and to `read` after `--plants`.
+
+A judge passes when, of each kind, it misses at most one plant in 8 and never more than `plants_allowed` (in the design, 3 when
+left out): good ones refused, faulty ones let through, bad ones called something milder. With 24 good and 24 faulty that is 3 of each.
+
+## What `read` needs before it gives a result
+
+- **A frozen design.** design.json is committed in git and unchanged since. The grades file is committed in the same repository, in
+  a later commit than the design's last one. This shows the order of the commits, not what anyone had seen: it stops the honest
+  slip, and a report still says when the design was written.
+- **A planned look.** Exactly as many items are graded as the design gives for that look. Any other size is an unplanned look.
+- **Checked judges.** Every judge with a grade in the file, the referee included, graded the planted answers and passed, on at
+  least 12 good and 12 faulty ones (the skill asks for 24 of each). When the design limits bad answers, at least 12 of the
+  faulty ones have the truth `bad`. The judges named `program` and `person` need none.
+- Otherwise it prints what is missing and how to put it right, and stops (exit 2). With `--trial` it shows the numbers, marks every
+  verdict TRIAL ONLY and ends with exit 1. Exit 0 means a result whose verdicts are all firm; exit 1 also when one is NOT FIRM.
 
 ## How it computes
 
@@ -66,7 +88,7 @@ of a person (judge `person`) have the same form and are needed only for split or
 - p: sign-flip test on the group totals, exact up to 200 differing groups. `plan` simulates it with the same exact p, once for groups whose items
   are unrelated and once for items much alike (0.15 of the spread belongs to the group).
 - Grades that would undo a result: found by always taking the most harmful next one, so a slightly smaller set may exist.
-- Few groups (under about 15), or one group with a quarter of the items or more, make the interval too narrow; `read` says so. p holds.
+- Few groups (under about 15), or one group with a quarter of the items or more, make the interval too narrow; `read` says so.
 - p decides `better`; the interval may leave out zero while p does not pass. That is a hint, not a proof.
 
 Sources: paired and clustered error bars for model tests, Miller 2024 (arXiv:2411.00640); planted-answer checks and rules
