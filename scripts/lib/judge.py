@@ -241,7 +241,8 @@ class ClaudeJudge(_CostTracking):
             env = usage_guard.guarded_run(
                 [exe, "-p", "--output-format", "json", "--model", self.model, "--tools", "",
                  "--disable-slash-commands", "--strict-mcp-config", "--effort", self.effort],
-                timeout=self.timeout, error=JudgeUnreachable, input=p, cwd=self.cwd, env=call_env)
+                timeout=self.timeout, error=JudgeUnreachable, input=p, cwd=self.cwd, env=call_env,
+                encoding=PIPES["encoding"], errors=PIPES["errors"])  # guarded_run passes text
         except OSError as e:
             raise JudgeUnreachable(f"claude did not launch: {e}")
         self._record(env)

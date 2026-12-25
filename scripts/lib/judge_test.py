@@ -44,6 +44,12 @@ elif "--available-tools=sql" in argv:             # copilot
     reply = "\n".join(json.dumps(e, ensure_ascii=False) for e in (
         {"type": "session.auto_mode_resolved", "data": {"chosenModel": "gpt-5-mini"}},
         {"type": "assistant.message", "data": {"content": answer}}))
+elif "--strict-mcp-config" in argv:               # claude: prompt on stdin, stream of events
+    prompt = sys.stdin.buffer.read().decode("utf-8")
+    answer = json.dumps({"prompt": prompt, "quote": "\u201d"}, ensure_ascii=False)
+    reply = json.dumps({"type": "result", "result": answer, "total_cost_usd": 0.0,
+                        "usage": {"input_tokens": 1}, "modelUsage": {"claude-opus-5-5": {}}},
+                       ensure_ascii=False)
 else:                                             # command: prompt on stdin
     prompt = sys.stdin.buffer.read().decode("utf-8")
     reply = json.dumps({"prompt": prompt, "quote": "\u201d"}, ensure_ascii=False)
@@ -466,6 +472,16 @@ class TestJudge(unittest.TestCase):
 
     def test_copilot_reply_is_read_as_utf8(self):
         j = judge.CopilotJudge(bin="/usr/bin/copilot", env={})
+        with self._started_with_python(self._stub_judge()):
+            got = j.grade(NON_ASCII_PROMPT, {"type": "object"})
+        self.assertEqual(got["quote"], "\u201d")
+        self.assertIn(NON_ASCII_PROMPT, got["prompt"])
+
+    def test_claude_prompt_and_reply_are_utf8(self):
+        # Windows: guarded_run opened the pipes in cp1252, so a prompt holding an arrow raised
+        # UnicodeEncodeError (not a JudgeError) and a reply holding a right curly quote (UTF-8
+        # byte 0x9D) came back empty.
+        j = judge.ClaudeJudge(bin="/nonexistent/claude")
         with self._started_with_python(self._stub_judge()):
             got = j.grade(NON_ASCII_PROMPT, {"type": "object"})
         self.assertEqual(got["quote"], "\u201d")
