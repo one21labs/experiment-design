@@ -308,5 +308,23 @@ class AfterReview(unittest.TestCase):
         self.assertLess(time.time() - start, 20)
 
 
+
+class SecondReview(unittest.TestCase):
+    """Faults a statistical review of 24 Dec 2026 found by simulating the tool against known truths."""
+
+    def test_plan_counts_power_with_the_exact_p_that_read_uses(self):
+        # 47 groups, looks at 100 and 160, versions differ on 20 %, items of a group alike: the exact p proves a gain of 10 points
+        # in about 57 % of cases. A normal approximation in its place said 66 %, and so called tests large enough that were not.
+        found, _ = c.simulate(design(differ=0.20), 0.10, 0.15, 1500, random.Random(5))
+        self.assertLess(found, 0.62)
+        self.assertGreater(found, 0.50)
+
+    def test_a_group_with_exactly_a_quarter_of_the_items_is_warned_about(self):
+        rows = [{"item": f"q{i}", "group": "big" if i < 10 else f"g{i}", "version": v, "judge": j, "grade": "right"}
+                for i in range(40) for v in "AB" for j in ("j1", "j2")]
+        notes = " ".join(c.read(design(looks=[{"items": 40, "p": 0.05}]), rows, 1)["notes"])
+        self.assertIn("too narrow", notes)
+
+
 if __name__ == "__main__":
     unittest.main()

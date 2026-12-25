@@ -48,7 +48,9 @@ def interval(groups, p=0.05):
     """Mean difference per item and its 1 - p interval. groups: a list of lists of item differences.
 
     Never narrower than what seeing no difference at all would prove (1 - (p/2)^(1/items)): a handful of differing items
-    gives a tiny standard error that says nothing about rare events."""
+    gives a tiny standard error that says nothing about rare events. That least width takes the items of a group as
+    unrelated; when they are alike it is too narrow (160 items in 47 groups: 2.3 %, 3.1 % with likeness 0.15, 7.5 % when
+    the items of a group always agree)."""
     n, g = sum(map(len, groups)), len(groups)
     mean = sum(map(sum, groups)) / n
     if g < 2:
@@ -139,9 +141,12 @@ def group_shift(rng, gain, sd, differ):
 
 
 def simulate(d, gain, alike, runs, rng, claims=1):
-    """How often a true `gain` is called: (at any look, at the first look). Several claims are corrected as if equal."""
+    """How often a true `gain` is called: (at any look, at the first look). Several claims are corrected as if equal.
+
+    Decided by the exact p that `read` uses. A normal approximation in its place overstated the chance by up to 9 points
+    (review of 24 Dec 2026)."""
     items, groups, differ = d["looks"][-1]["items"], d["groups"], d["differ"]
-    limits = [(look["items"], look["p"] / claims, NormalDist().inv_cdf(1 - look["p"] / claims / 2)) for look in d["looks"]]
+    limits = [(look["items"], look["p"] / claims) for look in d["looks"]]
     sd = math.sqrt(alike * max(differ - gain ** 2, 0))
     any_look = first = 0
     for _ in range(runs):
@@ -149,13 +154,12 @@ def simulate(d, gain, alike, runs, rng, claims=1):
         order = [i % groups for i in range(items)]
         rng.shuffle(order)
         sums, done = [0] * groups, 0
-        for look, (n, p, z) in enumerate(limits):
+        for look, (n, p) in enumerate(limits):
             for g in order[done:n]:
                 u = rng.random()
                 sums[g] += (u < (differ + shift[g]) / 2) - (u > 1 - (differ - shift[g]) / 2)
             done = n
-            square = sum(s * s for s in sums)
-            if square and (sign_flip_p([[s] for s in sums], 1) < p if groups < 15 else abs(sum(sums)) / math.sqrt(square) > z):
+            if any(sums) and sign_flip_p([[s] for s in sums], 1) < p:
                 any_look += 1
                 first += look == 0
                 break
@@ -380,7 +384,7 @@ def read(d, rows, look=None):
     if len(group) != planned:
         out["notes"].append(f"{len(group)} items were graded and the design says {planned} at look {look}: say why in the report.")
     big = max(size, key=size.get)
-    if size[big] > len(group) / 4:
+    if size[big] >= len(group) / 4:
         out["notes"].append(f"Group {big} holds {size[big]} of {len(group)} items. The interval is then too narrow: trust p, and take more groups.")
     if len(size) < 15:
         out["notes"].append(f"Only {len(size)} groups: the interval is rough.")
