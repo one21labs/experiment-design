@@ -242,6 +242,13 @@ class RunSingleQueryStubCli(unittest.TestCase):
     def _run(self, body):
         import os, stat, sys, tempfile
         from unittest import mock
+        # The trigger runner itself refuses this machine (native Windows: its stream loop reads
+        # the pipe with select()), so the loop cannot be driven here. The refusal is the one in
+        # run_eval.unsupported_here; `which` is stubbed because these tests bring their own claude.
+        refused = run_eval.unsupported_here(which=lambda program: "stub")
+        if refused:
+            self.skipTest("not run here: " + refused + " Run this file under WSL or Linux to "
+                          "cover the stream loop: python3 scripts/run_eval_test.py")
         bindir = tempfile.mkdtemp(prefix="stub-claude-")
         cli = Path(bindir) / "claude"
         cli.write_text("#!" + sys.executable + "\nimport sys\n" + body + "\n")
@@ -297,7 +304,7 @@ class TestSpendGuard(unittest.TestCase):
         self.assertEqual(planned_runs(0, 3), 0)
 
     def test_refuses_to_spend_without_yes(self):
-        import subprocess, tempfile, os
+        import subprocess, sys, tempfile, os
         d = tempfile.mkdtemp()
         evals = Path(d) / "e.json"
         evals.write_text(json.dumps([{"query": "q", "should_trigger": True}]))
@@ -305,7 +312,7 @@ class TestSpendGuard(unittest.TestCase):
         skill.mkdir()
         (skill / "SKILL.md").write_text("---\nname: s\ndescription: d\n---\n\n# s\n")
         r = subprocess.run(
-            ["python3", str(Path(__file__).parent / "run_eval.py"),
+            [sys.executable, str(Path(__file__).parent / "run_eval.py"),  # no `python3` on Windows
              "--eval-set", str(evals), "--skill-path", str(skill)],
             capture_output=True, text=True, timeout=60)
         self.assertEqual(r.returncode, 2, r.stderr)
