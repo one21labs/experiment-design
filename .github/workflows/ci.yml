@@ -44,3 +44,29 @@ jobs:
           python3 -c "import json; [json.load(open(f)) for f in ('.claude-plugin/plugin.json', '.claude-plugin/marketplace.json')]"
       - name: plugin + marketplace validate (no auth needed; version-less by design, one21tools ADR 0075)
         run: npx -y @anthropic-ai/claude-code@2.1.310 plugin validate .
+  other-systems:
+    # The skills are used on Windows and macOS too. Four test files failed on Windows unseen
+    # (they launched /bin/sh, python3 and #! scripts) because only Linux ran here.
+    # A failure in this job means a test or the code under it assumes a Unix program or path:
+    # launch the running Python (sys.executable) instead, and build paths with os.path.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: "harness tests on ${{ matrix.os }}"
+        run: |
+          set -e
+          python scripts/lib/check_reachability.py scripts scripts/lib
+          for t in scripts/*_test.py scripts/lib/*_test.py; do
+            echo "== $t"
+            python "$t"
+          done
