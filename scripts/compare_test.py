@@ -35,7 +35,10 @@ def grades(per_item, groups=20, judges=("j1", "j2")):
 
 
 def one(rows, d=None, look=2):
-    return c.read(d or design(), rows, look)["comparisons"][0]
+    """The reading of a complete look: the design plans as many items as the rows hold."""
+    d = d or design()
+    d["looks"][look - 1]["items"] = len({r["item"] for r in rows})
+    return c.read(d, rows, look)["comparisons"][0]
 
 
 class Verdict(unittest.TestCase):
@@ -209,7 +212,7 @@ class CommandLine(unittest.TestCase):
     def test_it_reads_files_and_says_what_to_do_next(self):
         with tempfile.TemporaryDirectory() as t:
             d, g = Path(t, "design.json"), Path(t, "grades.jsonl")
-            d.write_text(json.dumps(design()), encoding="utf-8")
+            d.write_text(json.dumps(design(looks=[{"items": 60, "p": 0.02}, {"items": 100, "p": 0.042}])), encoding="utf-8")
             rows = grades([("not found", "right")] * 40 + [("right", "right")] * 60)
             g.write_text("\n".join(map(json.dumps, rows)), encoding="utf-8")
 
@@ -324,6 +327,74 @@ class SecondReview(unittest.TestCase):
                 for i in range(40) for v in "AB" for j in ("j1", "j2")]
         notes = " ".join(c.read(design(looks=[{"items": 40, "p": 0.05}]), rows, 1)["notes"])
         self.assertIn("too narrow", notes)
+
+
+
+class OutsideReview(unittest.TestCase):
+    """Faults a review by a model of another maker (GPT-6.3, 24 Dec 2026) found by reading; each was reproduced before the fix."""
+
+    def no_worse(self, margin, **kw):
+        return claim(claim="no worse", margin=margin, **kw)
+
+    def test_two_losses_in_a_hundred_do_not_prove_a_loss_under_six_points(self):
+        # 2 losses and 98 ties among unrelated items: a true loss of 7 points gives this or better in 2.5 % of cases
+        rows = grades([("right", "not found")] * 2 + [("right", "right")] * 98, groups=100)
+        d = self.no_worse(0.06, bad_margin=0.5)
+        d["looks"] = [{"items": 100, "p": 0.05}]
+        r = c.read(d, rows, 1)["comparisons"][0]
+        self.assertEqual(r["verdict"], "NOT PROVEN")
+        self.assertLess(r["low"], -0.069)
+
+    def test_a_loss_as_large_as_the_margin_rarely_passes_as_no_worse_when_few_answers_differ(self):
+        rng, passed, runs = random.Random(11), 0, 1500
+        for _ in range(runs):
+            groups = [[] for _ in range(47)]
+            for i in range(160):
+                groups[i % 47].append(-1.0 if rng.random() < 0.05 else 0.0)
+            passed += c.interval(groups)[1] > -0.05
+        self.assertLess(passed / runs, 0.04)  # was 9 to 11 %
+
+    def test_the_interval_is_unchanged_where_many_answers_differ(self):
+        rng = random.Random(4)
+        groups = [[rng.choice((1.0, 0.0, 0.0, 0.0, -1.0, 0.0, 0.0, 1.0)) for _ in range(6)] for _ in range(60)]
+        n, g = 360, 60
+        mean = sum(map(sum, groups)) / n
+        spread = sum((sum(v) - mean * len(v)) ** 2 for v in groups)
+        half = c.t_value(0.05, g - 1) * (g / (g - 1) * spread) ** 0.5 / n
+        got = c.interval(groups)
+        self.assertAlmostEqual(got[1], mean - half, places=9)
+        self.assertAlmostEqual(got[2], mean + half, places=9)
+
+    def test_fewer_items_than_planned_cannot_show_a_claim(self):
+        rows = grades([("not found", "right")] * 6, groups=6)
+        d = design(looks=[{"items": 100, "p": 0.05}])
+        d["comparisons"][0].pop("bad_margin")
+        r = c.read(d, rows, 1)["comparisons"][0]
+        self.assertEqual(r["verdict"], "NOT PROVEN")
+        self.assertIn("6 of the 100", r["why"])
+
+    def test_a_judge_named_in_the_design_but_never_checked_fails(self):
+        plants = [{"item": f"p{i}", "truth": "good" if i < 24 else "not good"} for i in range(48)]
+        marks = [{"item": p["item"], "judge": "j1", "grade": "right" if p["truth"] == "good" else "partly"} for p in plants]
+        result = c.judge_check(design(), plants, marks)
+        self.assertTrue(result["j1"]["passed"])
+        self.assertFalse(result["j2"]["passed"])
+        self.assertEqual(len(result["j2"]["ungraded"]), 48)
+
+    def test_two_comparisons_with_one_name_are_refused(self):
+        d = design()
+        d["comparisons"].append(dict(d["comparisons"][0], base="B", new="C"))
+        with self.assertRaises(c.Stop) as e:
+            c.plan(d, runs=50)
+        self.assertIn("name", str(e.exception))
+
+    def test_plan_does_not_promise_no_worse_where_the_interval_cannot_get_that_narrow(self):
+        # 20 unrelated items that hardly ever differ: seeing no difference at all still allows a loss of 17 points
+        d = self.no_worse(0.05, bad_margin=None)
+        d["comparisons"][0].pop("bad_margin")
+        d.update(looks=[{"items": 20, "p": 0.05}], groups=20, differ=0.01, smallest_useful=0.005)
+        r = c.plan(d, runs=300)
+        self.assertLess(max(x["passes_if_equal"] for x in r["no_worse"]), 0.05)  # the formula said 61 %
 
 
 if __name__ == "__main__":

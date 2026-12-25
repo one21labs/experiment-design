@@ -49,11 +49,20 @@ of a person (judge `person`) have the same form and are needed only for split or
 
 ## How it computes
 
-- Interval: cluster-robust, t on groups - 1, never narrower than what no difference at all would prove (1 - 0.025^(1/items)).
-  That least width takes the items of a group as unrelated. When no or hardly any answer differs and items of a group are alike, read it as
-  wider: 160 items in 47 groups prove 2.3 %, 3.1 % with likeness 0.15, 7.5 % when the items of a group always agree.
-- With planned looks both kinds of claim keep their error rates:
-  simulated at 100 and 160 items, 3 to 4 % false BETTER or WORSE, 3 % false NO WORSE.
+- Interval: cluster-robust, t on groups - 1. Each end is also at least as far out as the exact limit for rare events on its side (Clopper and
+  Pearson): the lower end for the losses seen, the upper end for the wins seen; with no event that is 1 - 0.025^(1/items). Without it a loss as
+  large as the margin passed as NO WORSE in 10 % of cases when few answers differed; with it 1 to 4 % (aim 2.5 %; simulated at 100 to 400 items).
+  That limit takes the items of a group as unrelated. When hardly any answer differs and items of a group are alike, read the interval as
+  wider: no difference in 160 items of 47 groups proves 2.3 %, 3.1 % with likeness 0.15, 7.5 % when the items of a group always agree.
+- False BETTER or WORSE with planned looks: 3 to 4 %, simulated at 100 and 160 items for items that are unrelated. `plan` checks this for your
+  looks. `plan` also simulates how often NO WORSE and the limit on bad answers pass when nothing changed, with the interval `read` uses.
+- What p assumes: when nothing changed, a group is as likely to gain as to lose by the same amount. Many groups with a small gain against a few
+  with a large loss break this (16 groups, nine in ten gaining 1 and one in ten losing 9: BETTER in 18 % of cases with no gain on average).
+  Look at the groups' totals when the result rests on many small gains, and give the interval beside p.
+- A look with fewer items graded than the design plans cannot show BETTER or NO WORSE: the missing ones may go the other way.
+- With several `better` claims, a doubtful grade in one can change another through the joint correction: settle the doubts `read` asks about
+  and read again before relying on any of them. `holds_in_worst_case` tries the two extremes and 200 random mixes, not every mix.
+- `judges` fails a judge the design names when the file holds no plant graded by it.
 - p: sign-flip test on the group totals, exact up to 200 differing groups. `plan` simulates it with the same exact p, once for groups whose items
   are unrelated and once for items much alike (0.15 of the spread belongs to the group).
 - Grades that would undo a result: found by always taking the most harmful next one, so a slightly smaller set may exist.

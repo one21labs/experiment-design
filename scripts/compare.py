@@ -17,6 +17,7 @@ from statistics import NormalDist
 FALSE_ALARMS = 0.0575  # 5 % plus the noise of the simulation
 ALIKE = (0.0, 0.15)    # share of the spread that belongs to the group: none, and a common high value
 MIXES = 200            # random ways for doubtful grades to fall, beside the two extremes
+RARE = 50              # up to this many differing items on one side the exact limit for rare events is also applied
 OUTCOMES = ((1.0, 0.0), (0.0, 0.0), (0.0, 1.0))  # good, neither, bad
 SHOWN = ("BETTER", "NO WORSE")
 
@@ -44,20 +45,46 @@ def t_value(p, df):
     return math.sqrt(df) * math.tan((low + high) / 2)
 
 
+@lru_cache(maxsize=4096)
+def rare_upper(k, n, a):
+    """The largest rate at which `k` or fewer events among `n` unrelated items still happen with chance `a` (the exact
+    binomial limit of Clopper and Pearson). No event at all: 1 - a^(1/n)."""
+    if k >= n:
+        return 1.0
+
+    def at_most_k(rate):
+        log_in, log_out = math.log(rate), math.log1p(-rate)
+        return sum(math.exp(math.lgamma(n + 1) - math.lgamma(i + 1) - math.lgamma(n - i + 1) + i * log_in + (n - i) * log_out)
+                   for i in range(k + 1))
+    low, high = 1e-12, 1 - 1e-12
+    for _ in range(50):
+        mid = (low + high) / 2
+        low, high = (mid, high) if at_most_k(mid) > a else (low, mid)
+    return high
+
+
 def interval(groups, p=0.05):
     """Mean difference per item and its 1 - p interval. groups: a list of lists of item differences.
 
-    Never narrower than what seeing no difference at all would prove (1 - (p/2)^(1/items)): a handful of differing items
-    gives a tiny standard error that says nothing about rare events. That least width takes the items of a group as
-    unrelated; when they are alike it is too narrow (160 items in 47 groups: 2.3 %, 3.1 % with likeness 0.15, 7.5 % when
-    the items of a group always agree)."""
+    The spread between groups gives the width, but a handful of differing items gives a tiny spread that says nothing about
+    rare events. So each end is at least as far out as the exact limit for the events on its side: below the mean by what
+    the losses seen still allow, above it by what the wins seen still allow (no event: 1 - (p/2)^(1/items)). Before
+    24 Dec 2026 only the no-event limit was used, and a loss as large as the margin passed as "no worse" in 10 % of cases
+    where 2.5 % was meant. The exact limit takes the items of a group as unrelated; when they are alike it is too narrow
+    (no difference seen in 160 items of 47 groups: 2.3 %, 3.1 % with likeness 0.15, 7.5 % when a group's items always agree)."""
     n, g = sum(map(len, groups)), len(groups)
     mean = sum(map(sum, groups)) / n
     if g < 2:
         return mean, -1.0, 1.0
     spread = sum((sum(v) - mean * len(v)) ** 2 for v in groups)
-    half = max(t_value(p, g - 1) * math.sqrt(g / (g - 1) * spread) / n, 1 - (p / 2) ** (1 / n))
-    return mean, max(-1.0, mean - half), min(1.0, mean + half)
+    half = t_value(p, g - 1) * math.sqrt(g / (g - 1) * spread) / n
+
+    def least(events):
+        k = math.ceil(events - 1e-9)
+        return max(1 - (p / 2) ** (1 / n), rare_upper(k, n, p / 2) - k / n if k <= RARE else 0.0)
+    down = max(half, least(-sum(x for v in groups for x in v if x < 0)))
+    up = max(half, least(sum(x for v in groups for x in v if x > 0)))
+    return mean, max(-1.0, mean - down), min(1.0, mean + up)
 
 
 def sign_flip_p(groups, scale):
@@ -109,6 +136,10 @@ def check(d):
                    "collect new items, from other groups, for the final test.")
     shares = {k: d[k] for k in ("differ", "smallest_useful", "bad_differ") if k in d}
     shares.update({f"p of look {i + 1}": look.get("p") for i, look in enumerate(d["looks"])})
+    names = [x.get("name") for x in d["comparisons"]]
+    if len(set(names)) < len(names):
+        raise Stop(f"Two comparisons have the same name ({sorted(n for n in set(names) if names.count(n) > 1)}). Give each its own name: "
+                   "results are kept by name, and one would hide the other.")
     for x in d["comparisons"]:
         name = x.get("name", "a comparison")
         lost = [k for k in ("name", "base", "new", "claim", "if_shown", "if_not_shown") if not x.get(k)]
@@ -166,12 +197,19 @@ def simulate(d, gain, alike, runs, rng, claims=1):
     return any_look / runs, first / runs
 
 
-def stays_inside(d, margin, differ, alike, look):
-    """Chance that the interval stays inside a margin when nothing changed (normal approximation)."""
-    n = look["items"]
-    crowd = 1 + (max(n / d["groups"], 1) - 1) * alike
-    z = NormalDist().inv_cdf(1 - look["p"] / 2)
-    return NormalDist().cdf(margin / math.sqrt(differ * crowd / n) - z)
+def stays_inside(d, margin, differ, alike, look, runs=400):
+    """Chance that the whole interval stays inside a margin when nothing changed: simulated with the interval `read` uses.
+    (A formula stood here until 24 Dec 2026; it promised 61 % where the interval could never be that narrow.)"""
+    n, count, rng, inside = look["items"], d["groups"], random.Random(2), 0
+    sd = math.sqrt(alike * differ)
+    for _ in range(runs):
+        shift = [group_shift(rng, 0.0, sd, differ) for _ in range(count)]
+        groups = [[] for _ in range(count)]
+        for i in range(n):
+            u, g = rng.random(), i % count
+            groups[g].append(float((u < (differ + shift[g]) / 2) - (u > 1 - (differ - shift[g]) / 2)))
+        inside += interval([v for v in groups if v], look["p"])[1] > -margin
+    return inside / runs
 
 
 def plan(d, runs=4000):
@@ -194,13 +232,13 @@ def plan(d, runs=4000):
                 chances.append({"gain": gain, "alike": alike, "found": found, "at_first_look": first})
     at_useful = {x["alike"]: x["found"] for x in chances if x["gain"] == useful}
     seconds, last = sum(d.get("seconds", {}).values()), d["looks"][-1]
-    strict95 = [{**look, "p": 0.05} for look in d["looks"]]
+    strict95, checks = [{**look, "p": 0.05} for look in d["looks"]], max(100, min(400, runs // 5))
     return {"false_alarms": false_alarms, "chances": chances, "large_enough": at_useful.get(ALIKE[0], 0) >= 0.8,
             "safe": at_useful.get(ALIKE[1], 0) >= 0.8,
-            "no_worse": [{"name": x["name"], "alike": a, "passes_if_equal": stays_inside(d, x["margin"], d["differ"], a, last)}
+            "no_worse": [{"name": x["name"], "alike": a, "passes_if_equal": stays_inside(d, x["margin"], d["differ"], a, last, checks)}
                          for x in d["comparisons"] if x["claim"] == "no worse" for a in ALIKE],
-            "bad_limit": [{"name": x["name"], "passes_if_unchanged": stays_inside(d, x["bad_margin"], d["bad_differ"], ALIKE[0], strict95[-1]),
-                           "at_first_look": stays_inside(d, x["bad_margin"], d["bad_differ"], ALIKE[0], strict95[0])}
+            "bad_limit": [{"name": x["name"], "passes_if_unchanged": stays_inside(d, x["bad_margin"], d["bad_differ"], ALIKE[0], strict95[-1], checks),
+                           "at_first_look": stays_inside(d, x["bad_margin"], d["bad_differ"], ALIKE[0], strict95[0], checks)}
                           for x in d["comparisons"] if "bad_margin" in x],
             "minutes": [round(look["items"] * seconds / 60) for look in d["looks"]] if seconds else None}
 
@@ -209,7 +247,7 @@ def plan(d, runs=4000):
 
 def judge_check(d, plants, marks):
     allowed, out = d.get("plants_allowed", 3), {}
-    for judge in sorted({m["judge"] for m in marks}):
+    for judge in sorted({m["judge"] for m in marks} | set(d.get("judges", []))):  # a judge the design names and nobody checked fails
         got = {m["item"]: m["grade"] in d["good"] for m in marks if m["judge"] == judge}
         ungraded = [p["item"] for p in plants if p["item"] not in got]
         faults = [p["item"] for p in plants if p["truth"] != "good" and got.get(p["item"])]
@@ -394,9 +432,17 @@ def read(d, rows, look=None):
         base, new = t[x["base"]], t[x["new"]]
         others = [p for name, p in ps.items() if name != x["name"]]
 
-        def judge(b, n, x=x, others=others):
-            return verdict(d, x, b, n, group, limit, others)["verdict"]
-        r = {"name": x["name"], "base": x["base"], "new": x["new"], **verdict(d, x, base, new, group, limit, others)}
+        def decide(b, n, x=x, others=others):
+            v = verdict(d, x, b, n, group, limit, others)
+            if len(group) < planned and v["verdict"] in SHOWN:  # the missing items may be the ones that go the other way
+                why = (f"only {len(group)} of the {planned} items planned for this look are graded, and the rest could change it: "
+                       "grade them, or change the looks in the design and say so in the report, then read again")
+                return {**v, "verdict": "NOT PROVEN", "why": why}
+            return v
+
+        def judge(b, n, decide=decide):
+            return decide(b, n)["verdict"]
+        r = {"name": x["name"], "base": x["base"], "new": x["new"], **decide(base, new)}
         now, shown = r["verdict"], r["verdict"] in SHOWN
         r["good"] = {v: sum(g for g, _, _ in t[v].values()) for v in (x["base"], x["new"])}
         r["bad"] = {v: sum(b for _, b, _ in t[v].values()) for v in (x["base"], x["new"])}
