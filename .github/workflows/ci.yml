@@ -72,5 +72,11 @@ jobs:
           python scripts/lib/check_reachability.py scripts scripts/lib
           for t in scripts/*_test.py scripts/lib/*_test.py; do
             echo "== $t"
-            python "$t"
+            # A time limit per file, with test names shown: a hung test then fails here with
+            # its name as the last line, where a job-level cancel leaves no log to read.
+            python -c 'import subprocess, sys
+          try:
+              sys.exit(subprocess.run([sys.executable, sys.argv[1], "-v"], timeout=240).returncode)
+          except subprocess.TimeoutExpired:
+              sys.exit("HUNG: " + sys.argv[1] + " ran over 240 s. The last test named above did not finish; look for a child process it starts that waits for input or never exits.")' "$t"
           done
