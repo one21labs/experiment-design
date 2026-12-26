@@ -2,6 +2,7 @@
 """More than two things at once: which design settles the question cheapest, and a combined test of several changes.
 
   python screen.py choose situation.json                                      sizes the designs that fit and names one, with its reason
+  python screen.py rule rule.json                                             how often your own rule picks something that is not better
   python screen.py sheet design.json items.jsonl sheet.jsonl                  which mixes of the changes each item gets
   python screen.py read design.json sheet.jsonl grades.jsonl [--plants P G]   what each change does, and the final test to run
 
@@ -9,7 +10,7 @@ In the combined test (a two-level factorial in opposite pairs) every item is ans
 the exact opposite mix. So every answer says something about every change. It finds candidates; `compare.py` proves them, on new items.
 Forms: skills/compare/references/files.md. Python 3.9+, git, no packages, no model calls.
 """
-import argparse, hashlib, json, random, sys
+import argparse, hashlib, json, math, random, sys
 from itertools import product
 from pathlib import Path
 from statistics import NormalDist
@@ -206,7 +207,66 @@ def routes_for_options(w, m):
             "screen, then the best": {"few": cheapest(best_picked, lambda n2: passes(alone, n2, 0.05), m + 1)}}
 
 
-def choose(x):
+def shared(x):
+    """How many times the items are needed when some share a source, taken as much alike (the safe end that compare.py plans with)."""
+    groups, stock = x.get("groups"), x.get("items_available")
+    if groups is None:
+        return 1.0
+    if not stock or not isinstance(groups, int) or isinstance(groups, bool) or not 0 < groups <= stock:
+        raise Stop(f"groups is {groups} with items_available {stock}. Give both: how many different sources (documents, customers) the items come "
+                   "from, at most one for each item.")
+    return 1 + (stock / groups - 1) * c.ALIKE[-1]
+
+
+def provable(x):
+    """The smallest gain, in whole points, for which some design fits the items and the limit; None when there is none."""
+    room = min(0.5, 0.99 - x.get("good_now", 0.5))
+    points = [g / 100 for g in range(math.ceil(x["smallest_useful"] * 100) + 1, int(room / 1.2 * 100) + 1)]
+
+    def fits(gain):
+        return choose({**x, "smallest_useful": gain, "differ": min(0.5, max(x.get("differ", 0.3), gain * 1.2))}, look_further=False)["choice"] != "no test"
+    if not points or not fits(points[-1]):
+        return None
+    low, high = 0, len(points) - 1
+    while low < high:
+        mid = (low + high) // 2
+        low, high = (low, mid) if fits(points[mid]) else (mid + 1, high)
+    return points[low]
+
+
+def rule(x):
+    """A rule "the option with the largest lead wins when it leads by more than `lead`", tried where nothing is better and where one
+    option is, beside "only when proven". Options share today's answers, so their leads move together."""
+    n, differ, options, lead, gain = (x.get(k) for k in ("items", "differ", "options", "lead", "smallest_useful"))
+    for name, v in (("differ", differ), ("lead", lead), ("smallest_useful", gain)):
+        if not isinstance(v, (int, float)) or isinstance(v, bool) or not 0 <= v < 1:
+            raise Stop(f"{name} is {v}. It is a share between 0 and 1: 0.03 for 3 points.")
+    if not isinstance(n, int) or not isinstance(options, int) or n < 1 or not 1 <= options <= 20 or differ <= 0:
+        raise Stop("A rule needs items (how many), options (1 to 20, how many are compared with today) and differ (share of items that change).")
+    n, rng, runs = n / shared({**x, "items_available": n}), random.Random(3), 20000
+    spread, bar = (differ / n) ** 0.5, Z.inv_cdf(1 - 0.05 / options / 2)
+    count = [0, 0, 0, 0]
+    for _ in range(runs):
+        today = rng.gauss(0, 1)
+        noise = [(rng.gauss(0, 1) + today) / 2 ** 0.5 * spread for _ in range(options)]
+        for at, true in ((0, 0.0), (2, gain)):
+            leads = [v + (true if j == 0 else 0.0) for j, v in enumerate(noise)]
+            best = max(range(options), key=leads.__getitem__)
+            right = at == 0 or best == 0
+            count[at] += right and leads[best] > lead
+            count[at + 1] += right and leads[best] > bar * spread
+    return dict(zip(("by_lead", "by_proof", "finds_by_lead", "finds_by_proof"), (v / runs for v in count)))
+
+
+def show_rule(x, r):
+    print(f"{x['options']} option(s) against today on {x['items']} items, {x['differ']:.0%} of the items change:\n"
+          f"  nothing is better:              a lead over {x['lead']:.0%} picks one in {r['by_lead']:.0%} of tests, proof in {r['by_proof']:.0%}\n"
+          f"  one is better by {x['smallest_useful']:.0%}:          a lead over {x['lead']:.0%} finds it in {r['finds_by_lead']:.0%}, proof in {r['finds_by_proof']:.0%}")
+    print("Next: ask what a wrong pick costs. Where the option costs more to build or run, ask for proof, and keep the simplest when there is none; where a "
+          "wrong pick costs nothing, the lead may decide, and the report calls it a pick and not a finding. Fix the rule before any result.")
+
+
+def choose(x, look_further=True):
     changes, options = x.get("changes"), x.get("options")
     named, gain = changes or options or [], x.get("smallest_useful")
     if bool(changes) == bool(options) or len(set(named)) < len(named) or (options and len(options) < 2) or len(named) > (8 if changes else 20):
@@ -223,6 +283,7 @@ def choose(x):
     if not gain < differ <= 0.5 or good_now + gain >= 1:
         raise Stop(f"A gain of {gain} needs differ (the share of items that change, now {differ}) above it and at most 0.5, and room above good_now "
                    f"({good_now}). Correct the one that is wrong.")
+    alike = shared(x)
     k, w = len(named), World(len(changes) if changes else 1, gain, differ, good_now)
     n = plain(w.moments(1, 0))
     package = {"answers": 2 * n, "first": 0, "final": n, "items": n} if n else None
@@ -252,6 +313,8 @@ def choose(x):
             order = ["one at a time", "combined"]
             why = ("a combined test costs less only when " + (" or ".join(wins) + " of the changes help" if wins else "never here")
                    + '. Expect that? Put "helpful": "few" in the file and choose again')
+    for size in (s for sizes in routes.values() for s in sizes.values() if s and alike > 1):
+        size.update({f: math.ceil(v * alike) for f, v in size.items()})
     price, limit, stock = x.get("per_answer", 0), x.get("limit"), x.get("items_available")
 
     def fits(r):
@@ -261,13 +324,20 @@ def choose(x):
     if not open_routes:
         small = min((routes[r][label] for r in order if routes[r][label]), key=lambda s: s["answers"], default=None)
         need = f"the smallest needs {small['answers']:,} answers on {small['items']} items" if small else "none is within reach at any size tried"
-        return {"choice": "no test", "runner_up": None, "routes": routes, "guesses": guesses, "at": label,
-                "why": f"{need}, over the limit or the items you have. Raise that with a reason, look for a larger gain, or do not run it: a test cut "
-                       "down until it cannot settle its question wastes all it spends"}
+        least = provable(x) if look_further else None
+        reach = f"The smallest gain you can prove here is about {least:.0%}" if least else "No gain at all can be proved here"
+        free = x.get("per_answer") == 0 and look_further
+        return {"choice": "too small to prove it" if free else "no test", "runner_up": None, "routes": routes, "guesses": guesses, "at": label,
+                "provable": least,
+                "why": f"{need}, over the limit or the items you have. {reach}, not {gain:.0%}. "
+                       + ("The answers cost nothing, so it may still be run where a choice must be made: say beforehand that it proves only a large "
+                          "gain, and that without proof the simplest version stays" if free else
+                          "Get more items, raise the limit with a reason, or do not run it: a test that cannot settle its question wastes what it "
+                          'spends. If the answers cost nothing, put "per_answer": 0 in the file and choose again')}
     if open_routes[0] != order[0]:
         why = f"{order[0]} would need fewer answers but does not fit the limit or the items you have"
     return {"choice": open_routes[0], "runner_up": open_routes[1] if len(open_routes) > 1 else None, "routes": routes, "why": why, "guesses": guesses,
-            "at": label}
+            "at": label, "grouped": "groups" in x}
 
 
 NEXT = {"package": "write the design of one comparison (everything on against today) and run compare.py plan.",
@@ -285,7 +355,7 @@ def show_choice(r, price):
             when = f", if {at} of the changes help" if len(sizes) > 1 else ""
             if s:
                 cost = f", {s['answers'] * price:,} tokens" if price else ""
-                steps = " then ".join(f"{n} items {what}" for n, what in ((s["first"], "to find"), (s["final"], "to prove")) if n)
+                steps = " then ".join(f"{n} items {what}" for n, what in ((s["first"], "to find" if s["final"] else "to prove"), (s["final"], "to prove")) if n)
                 print(f"  {name}{when}: about {s['answers']:,} answers ({steps}){cost}")
             else:
                 print(f"  {name}{when}: out of reach")
@@ -293,7 +363,10 @@ def show_choice(r, price):
     for g in r["guesses"]:
         print(f"Note: {g}.")
     if r["choice"] in NEXT:
-        print(f"Sizes give an {POWER:.0%} chance to find every change that helps and prove it; items that share a source need more.\nNext: {NEXT[r['choice']]}")
+        what = "every change that helps" if len(next(iter(r["routes"].values()))) > 1 else "one that is better by that much"
+        print(f"Sizes give an {POWER:.0%} chance to find {what} and prove it; " + (
+            "items that share a source are counted as much alike." if r.get("grouped") else 'items that share a source need more: put "groups" in the file.')
+              + f"\nNext: {NEXT[r['choice']]}")
 
 
 # --- command line ---------------------------------------------------------------------------------------------------------
@@ -371,6 +444,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="what", required=True)
     sub.add_parser("choose").add_argument("situation")
+    sub.add_parser("rule").add_argument("rule")
     s = sub.add_parser("sheet")
     r = sub.add_parser("read")
     for name in ("design", "items", "sheet"):
@@ -385,7 +459,11 @@ def main(argv=None):
             x = load(a.situation)
             result = choose(x)
             show_choice(result, x.get("per_answer", 0))
-            return 1 if result["choice"] == "no test" else 0
+            return 0 if result["choice"] in NEXT else 1
+        if a.what == "rule":
+            x = load(a.rule)
+            show_rule(x, rule(x))
+            return 0
         return write_sheet(a) if a.what == "sheet" else read(a)
     except Stop as e:
         print(f"screen: {e}", file=sys.stderr)

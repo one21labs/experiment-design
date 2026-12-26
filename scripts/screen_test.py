@@ -161,6 +161,62 @@ class Choosing(unittest.TestCase):
                 self.pick(**bad)
 
 
+class WhenItDoesNotFit(unittest.TestCase):
+    """Found when a project tried `choose` on 204 fixed items that cost nothing."""
+    FIXED = {"options": ["a", "b", "c"], "question": "which", "smallest_useful": 0.05, "differ": 0.14, "good_now": 0.5, "items_available": 204}
+
+    def test_it_names_the_smallest_gain_the_items_can_prove(self):
+        r = s.choose(self.FIXED)
+        self.assertEqual(r["choice"], "no test")
+        self.assertTrue(0.08 <= r["provable"] <= 0.20, r["provable"])
+        self.assertIn(f"{r['provable']:.0%}", r["why"])
+        self.assertNotEqual(s.choose({**self.FIXED, "smallest_useful": r["provable"], "differ": max(0.14, r["provable"] * 1.2)})["choice"], "no test")
+
+    def test_a_free_test_is_not_called_a_waste(self):
+        r = s.choose({**self.FIXED, "per_answer": 0})
+        self.assertEqual(r["choice"], "too small to prove it")
+        self.assertNotIn("wastes", r["why"])
+        self.assertIn("simplest", r["why"])
+
+    def test_items_that_share_a_source_need_more(self):
+        one = s.choose({**self.FIXED, "items_available": 4000})
+        many = s.choose({**self.FIXED, "items_available": 4000, "groups": 200})
+        size = [min(x["few"]["items"] for x in r["routes"].values()) for r in (one, many)]
+        self.assertGreater(size[1], 2 * size[0])
+
+    def test_groups_without_items_or_more_than_items_are_refused(self):
+        for bad in ({"items_available": None, "groups": 20}, {"groups": 300}, {"groups": 0}):
+            with self.assertRaises(c.Stop, msg=bad):
+                s.choose({**self.FIXED, **bad})
+
+    def test_the_words_fit_what_was_asked(self):
+        said = io.StringIO()
+        with contextlib.redirect_stdout(said):
+            s.show_choice(s.choose({**self.FIXED, "items_available": 4000}), 0)
+        self.assertNotIn("every change", said.getvalue())
+        self.assertRegex(said.getvalue(), r"all against today: about [\d,]+ answers \(\d+ items to prove\)")
+
+
+class Rules(unittest.TestCase):
+    """A rule for choosing, tried where nothing is better: one project's took the richer method when its lead was proven or over 3 points."""
+
+    def test_a_small_lead_as_a_rule_often_picks_something_that_is_not_better(self):
+        r = s.rule({"items": 204, "differ": 0.14, "options": 3, "lead": 0.03, "smallest_useful": 0.05})
+        self.assertTrue(0.20 <= r["by_lead"] <= 0.35, r)
+        self.assertLessEqual(r["by_proof"], 0.055)
+        self.assertGreater(r["finds_by_lead"], r["finds_by_proof"])
+
+    def test_one_option_agrees_with_the_normal_curve(self):
+        r = s.rule({"items": 200, "differ": 0.2, "options": 1, "lead": 0.05, "smallest_useful": 0.1})
+        self.assertAlmostEqual(r["by_lead"], 0.057, delta=0.012)
+        self.assertAlmostEqual(r["by_proof"], 0.025, delta=0.008)
+
+    def test_a_rule_without_its_numbers_is_refused(self):
+        for bad in ({"items": 0}, {"lead": 3}, {"options": 0}, {"differ": None}):
+            with self.assertRaises(c.Stop, msg=bad):
+                s.rule({"items": 204, "differ": 0.14, "options": 3, "lead": 0.03, "smallest_useful": 0.05, **bad})
+
+
 class CommandLine(unittest.TestCase):
     def run_it(self, *args):
         said, wrong = io.StringIO(), io.StringIO()

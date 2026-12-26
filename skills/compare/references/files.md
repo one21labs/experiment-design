@@ -68,9 +68,25 @@ The steps before a run. `plan` ends NOT READY while one is missing; `read` does 
 - `smallest_useful` is the gain of one change worth having. `differ` and `good_now` (the share that is good today) are guessed when left out, and the
   answer says so. `helpful` ("few", "half", "most") only when there is a reason to expect it.
 
+- `items_available` with `groups` (how many different sources they come from): the sizes then allow for items that are alike.
+- `per_answer`: 0 when an answer costs nothing. A test that is too small is then named as such, with what it can still prove.
+
+`screen.py rule rule.json` tries a rule of your own: `{"items": 204, "groups": 111, "differ": 0.14, "options": 3, "lead": 0.03, "smallest_useful": 0.05}`.
+
 A combined test has a design of its own, for `screen.py sheet` and `read`: `question`, `grades`, `good`, `judges`, `sets`, `groups`, `differ` and
 `smallest_useful` as above, `changes` (2 to 8), `items`, and the steps before a run (`goal`, `known`, `pilot`, `usage`, `review`). `sheet` adds the hash
 of the run list to it; commit both. In its grades.jsonl the `version` is the mix as the sheet writes it: "101" is the first and third change on.
+
+## One version against a mark: the design for mark.py
+
+```json
+{"question": "Is the assistant right on 90 % of text questions?", "version": "assistant", "mark": 0.90, "expected": 0.96, "items": 240, "groups": 60,
+ "grades": ["right", "wrong"], "good": ["right"], "judges": ["program"], "if_reached": "ship it", "if_not": "work on the largest cause of misses",
+ "sets": {"tuning": "tuning.jsonl", "held_out": "held-out.jsonl"}}
+```
+
+Add the steps before a run (`goal`, `known`, `pilot`, `usage`, `review`) as for any test. `expected` is how good the version is believed to be: a
+version just above its mark needs very many items. The grades have the form below, with `version` as in the design.
 
 ## grades.jsonl: one line for each item, version and judge
 

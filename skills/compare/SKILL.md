@@ -33,8 +33,11 @@ either pay for the right size or do not run it.
 - `goal.confirmed` holds the user's own words, never yours. When nobody can be asked, name the assumption, plan on it, and stop
   before the paid run.
 - Write each decision as "if shown, we do X; if not, we do Y". Same action both ways: leave the comparison out.
+- Is there a rule for choosing already, such as "a lead over 3 points wins"? Try it where nothing is better: `screen.py rule rule.json` says how
+  often it then still picks something. With several options and few items that is often one time in four.
 - Set, before any result: the smallest gain worth having, the largest loss you would accept, and how many more *bad* results
   (confident errors, crashes) are allowed. A new version can win on good answers and still be unacceptable.
+- "Is it at least 90 % right?" has one version and a fixed mark: that is `mark.py` (step 3), not a comparison.
 - "Is the cheap one good enough?" is a `no worse` claim with a margin. "No significant difference" never proves it.
 
 ## 2. Look for the answer first
@@ -55,7 +58,8 @@ result is seen, and keep to it.
 | Several changes, "do we ship the lot?" | Everything on against today: one comparison |
 | Several changes, "which ones matter?" | One at a time, or all together in opposite mixes (DoE), then a final test |
 | Several options for one thing | All against today, or a small round that keeps the best, then a final test |
-| Nothing fits the limit | No test, and what would have to change |
+| Nothing fits the limit or the items | No test, and the smallest gain that could be proved; when answers cost nothing, what it can still be run for |
+| One version, "does it reach the mark?" | `mark.py plan design.json`, then `read`: REACHES THE MARK, MISSES THE MARK or NOT SHOWN |
 
 Testing changes together is cheaper when few of them help, and can cost more when most do; so give `helpful` when there is a reason to
 expect one or the other. For the combined test, `screen.py sheet` deals the mixes and `screen.py read` says what each change does (HELPS, HURTS, NOT
@@ -65,7 +69,9 @@ effect there is its average over the others, so two that need each other, or can
 - **What was used to choose or tune a version cannot also judge it.** Take the final test's items from other groups
   (documents, repos, customers), not only other questions from the same ones.
 - Items that share a source are alike, and the script counts groups. Twenty documents with 2 questions each beat four with 10.
-- More items beat repeated runs. Repeat a version only to learn how much chance alone changes.
+- More items beat repeated runs. Repeat a version only to learn how much chance alone changes: one full run, and a second and third on about
+  a third of the items. Three full runs narrow the result far less than three times the items would. A repeat is not a version, so do not
+  enter it as a change. Write beforehand which figure counts: run 1, or the mean of the runs.
 - Whoever writes the items sees neither the versions nor their results. A second reader answers each item from the source
   before seeing the expected answer, and drops or repairs what is unclear.
 - Include cases where the right behaviour is to decline, with a limit on made-up answers. None seen in
