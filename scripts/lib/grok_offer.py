@@ -53,7 +53,7 @@ def misses(requests):
              or re.search(re.escape(getpass.getuser()), text, re.I))
     if found:
         out.append(f"a home folder or the login name ({found[0]}). Close it in grok_homes() "
-                   f"(judge.py)")
+                   f"(outside_call.py)")
     return out
 
 

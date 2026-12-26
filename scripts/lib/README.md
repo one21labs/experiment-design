@@ -26,6 +26,12 @@ its home is the script that regenerates it, not git.
   completed run, and size the next one from it rather than from a guess. A pre-registration states
   both the practical bar and the resulting scenario count.
 
+## outside_call.py: generated, do not edit
+
+Starts the Grok and Codex CLIs so that they see no name, no file and none of the user's rules or tools.
+`judge.py` takes its tool list, folders and hidden home from it. A script writes it and its test file; the
+first lines hold a sha256, and `grok_home_test.py` fails when somebody edited either by hand.
+
 ## verdict.py — FROZEN, historical
 
 - `verdict_of(mean, lo, hi, n)` — the rule shipped before 2026-07-27, kept unchanged because

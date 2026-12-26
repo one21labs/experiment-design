@@ -25,14 +25,17 @@ Adding a family is a registry entry, not a new branch in the resolver — see BA
 """
 import contextlib, getpass, json, os, re, shutil, subprocess, tempfile
 import costing
+import outside_call
 import usage_guard
 from hermetic_driver import build_env, neutral_cwd
 
 # Pure-text sandbox = an ALLOW-list with one harmless tool. A deny list alone did not hold
 # (planted-file probe, 29-Jul-2026). The allow-list leaves grok's two tools for the user's
 # connections in place; denying those two by name does work (1.0.116, checked with grok_offer.py).
-GROK_TOOLS = "todo_write"
-GROK_SANDBOX = ["--tools", GROK_TOOLS, "--disallowed-tools", "search_tool,use_tool"]
+# The list, grok's folders and its hidden home are outside_call.py's: a copy that a script writes, so
+# a fault in what a judge may see is mended once. Model, effort and turns stay grok's own defaults here.
+GROK_SANDBOX = outside_call.GROK_TOOLS
+GROK_TOOLS = GROK_SANDBOX[1]
 
 # The generator's family. A "cross-family" judge is only cross-family if we know WHO answered, and
 # a router that picks per call may pick this family: GitHub Copilot's `auto` was measured listing
@@ -160,46 +163,20 @@ def work_folders():
 
 def nameless_folder():
     """A folder whose path names no user: grok can tell its model the path it works in."""
-    for folder in work_folders():
-        if not folder or not os.path.isdir(folder) or not os.access(folder, os.W_OK):
-            continue
-        parts = set(re.split(r"[\\/]", folder.lower()))
-        if not parts & {"users", "home", getpass.getuser().lower()}:
-            return folder
-    raise JudgeUnreachable("every folder grok could work in names this computer's user, and grok "
-                           "tells its model that path; nothing was sent. Set $GROK_JUDGE_WORKDIR to "
-                           "an existing folder whose path holds no user name")
-
-
-def link_folder(link, target):
-    """A second path to a folder. On Windows a junction, which needs no special rights."""
-    if os.name == "nt":
-        import _winapi
-        _winapi.CreateJunction(target, link)
-    else:
-        os.symlink(target, link, target_is_directory=True)
+    try:
+        return outside_call.work_folder([getpass.getuser()], work_folders())
+    except outside_call.Refused:
+        raise JudgeUnreachable("every folder grok could work in names this computer's user, and grok "
+                               "tells its model that path; nothing was sent. Set $GROK_JUDGE_WORKDIR "
+                               "to an existing folder whose path holds no user name")
 
 
 @contextlib.contextmanager
 def grok_homes():
-    """The environment under which grok names no user. It tells its model the full path of every
-    skill it finds, in its own home and in the user's Claude plugins, and no option stops that. So
-    it gets an empty home folder, and its own (with the sign-in) through a link that names nobody."""
-    own = os.environ.get("GROK_HOME") or os.path.expanduser("~/.grok")
-    place = tempfile.mkdtemp(prefix="grok-", dir=nameless_folder())
-    link, empty = os.path.join(place, "grok"), os.path.join(place, "empty")
-    linked = False
-    try:
-        os.mkdir(empty)
-        if os.path.isdir(own):
-            link_folder(link, os.path.realpath(own))
-            linked = True
-        yield dict(os.environ, GROK_HOME=link, HOME=empty, USERPROFILE=empty)
-    finally:
-        # The link goes first and by itself, so that clearing the folder never reaches behind it.
-        if linked:
-            os.rmdir(link) if os.name == "nt" else os.unlink(link)
-        shutil.rmtree(place, ignore_errors=True)
+    """The environment under which grok names no user: an empty home folder, and grok's own (with the
+    sign-in) through a link that names nobody. outside_call.py says why and does it."""
+    with outside_call.grok_homes(nameless_folder()) as homes:
+        yield dict(os.environ, **homes)
 
 
 class GrokJudge(_CostTracking):

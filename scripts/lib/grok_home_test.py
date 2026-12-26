@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """What the grok callers (judge.py, crossfamily_judge.py) let the grok CLI see. The CLI is replaced
 by a record of how it was started; grok_offer.py checks the real one against a made-up server."""
-import getpass, json, os, re, shutil, sys, tempfile, unittest
+import getpass, hashlib, json, os, re, shutil, sys, tempfile, unittest
 from unittest.mock import patch
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -72,7 +72,7 @@ class TestGrokHome(unittest.TestCase):
                 self.assertEqual(cmd[cmd.index("--disallowed-tools") + 1], "search_tool,use_tool")
 
     def test_nothing_goes_to_grok_when_its_home_cannot_be_hidden(self):
-        with patch.object(judge, "link_folder", side_effect=OSError("no links here"), create=True):
+        with patch.object(judge.outside_call, "link_folder", side_effect=OSError("no links here")):
             for ask in (by_judge, by_prototype):
                 with self.subTest(ask.__name__):
                     with self.assertRaisesRegex(judge.JudgeError, "no links here"):
@@ -87,6 +87,18 @@ class TestGrokHome(unittest.TestCase):
         with patch.object(judge, "work_folders", lambda: [named]):
             with self.assertRaisesRegex(judge.JudgeUnreachable, "GROK_JUDGE_WORKDIR"):
                 judge.nameless_folder()
+
+
+class TestTheCopy(unittest.TestCase):
+    def test_nobody_edited_the_generated_files(self):
+        folder = os.path.dirname(os.path.abspath(__file__))
+        for name in ("outside_call.py", "outside_call_test.py"):
+            with self.subTest(name), open(os.path.join(folder, name), "rb") as f:
+                head, said, rest = f.read().replace(b"\r\n", b"\n").split(b"\n", 2)
+                self.assertIn(b"GENERATED", head)
+                self.assertEqual(said.split()[-1].decode(), hashlib.sha256(rest).hexdigest(),
+                                 f"{name} was changed by hand. Put the committed file back (git checkout -- "
+                                 f"{name}); a fault in it is mended in its source and copied again")
 
 
 if __name__ == "__main__":
