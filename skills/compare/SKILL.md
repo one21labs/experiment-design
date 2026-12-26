@@ -30,8 +30,8 @@ either pay for the right size or do not run it.
   would have to guess one of these, or the smallest gain worth having, ask the user before planning further: a well-run test of the wrong
   question is wasted whole. Few questions, the one that changes the most first, each with what its answer changes. When the
   request already says it all, confirm it in one line and go on.
-- `goal.confirmed` holds the user's own words, never yours. When nobody can be asked, name the assumption, plan on it, and stop
-  before the paid run.
+- `goal.confirmed` holds the user's own words, never yours. When nobody can be asked, write the assumption there with `goal.assumed`: true
+  and plan on it. `plan` then stops before a paid run, and lets a free one go on with the assumption named.
 - Write each decision as "if shown, we do X; if not, we do Y". Same action both ways: leave the comparison out.
 - Is there a rule for choosing already, such as "a lead over 3 points wins"? Try it where nothing is better: `screen.py rule rule.json` says how
   often it then still picks something. With several options and few items that is often one time in four.
@@ -47,8 +47,8 @@ either pay for the right size or do not run it.
 
 ## 3. Choose the design and the items, size the test, try a few
 
-**The design follows from the question; do not ask the user to pick one.** With one change, or old against new, it is a plain
-comparison. With more than two things in play, write what you know into `situation.json` and run
+**The design follows from the question; do not ask the user to pick one.** With one change it is a plain comparison. With two or
+more changes, or two or more options for one thing, write what you know into `situation.json` and run
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/screen.py" choose situation.json`: it sizes each design that fits and names the cheapest that can
 settle the question. Tell the user the choice in one line, with its reason, its cost and the next best; they may overrule it. Choose before any
 result is seen, and keep to it.
@@ -76,6 +76,8 @@ effect there is its average over the others, so two that need each other, or can
   before seeing the expected answer, and drops or repairs what is unclear.
 - Include cases where the right behaviour is to decline, with a limit on made-up answers. None seen in
   6 still allows 39 % (95 % sure); none in 40, 7 %.
+- One design has one set of items, one `groups` and one `differ`. When a second measure (a guard, say) runs on other items or changes far
+  less often, give it a design of its own, freeze both before the run, and write which one decides.
 - Write `design.json`, run `C plan design.json`. It shows the chance of proving a real gain, false alarms and machine time.
   It ends NOT READY while a `no worse` claim or a limit on bad answers would often fail a version that did all that was asked:
   do what it names. "Too small" means more groups or a larger effect, not a softer limit.
@@ -109,6 +111,10 @@ effect there is its average over the others, so two that need each other, or can
 - Sort misses by cause from what was recorded, before running anything to find causes.
 
 ## 5. Run and judge
+
+**Scored by a program, with no model answering or judging?** Then there are no tokens to limit and no judges to plant answers for: set
+`usage` to `{"per_answer": 0, "free_because": "..."}` without a limit, name the judge `program`, and skip what is said here on usage
+limits, packs, planted answers and referees. The goal, the search for the answer, the pilot, the size and the freeze stay.
 
 While it runs, look at the usage limit before each batch: pause at 80 % of it, save each finished answer as it comes, and go on
 after the reset with the ones that are missing, never from the start. Pin model, settings and data; check in the raw output that each

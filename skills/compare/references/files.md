@@ -44,18 +44,19 @@ equal, and each limit on bad answers would fail an unchanged version about half 
 
 The steps before a run. `plan` ends NOT READY while one is missing; `read` does not ask for them, so older designs stay readable.
 
-- `goal`: the `decision` the test serves, the result that `would_change` it, and the user's own words that `confirmed` it.
+- `goal`: the `decision` the test serves, the result that `would_change` it, and the user's own words that `confirmed` it. When nobody could be
+  asked: the assumption, with `assumed`: true. That stops a paid test until the user has spoken.
 - `known`: where you `searched`, what you `found`, what is still `open`. Nothing open: use the answer, do not test.
 - `pilot`: how many `items` were tried first (2 or more) and what you `saw` in the raw replies.
 - `usage`: tokens `per_answer` and `per_grade`, input and output together, from the pilot's own records, and the `limit`. A 0 needs
-  `free_because` ("a local model"). Answers are the items of the last look times the versions; grades are the answers and 48 planted ones
+  `free_because` ("a local model", "scored by program, no model"), and a test that costs nothing needs no `limit`. Answers are the items of the last look times the versions; grades are the answers and 48 planted ones
   times the judges that are models. Grades of a referee come on top.
 - `review`: `by` whom, what they `found`, what was `changed`. Needed over 3,000,000 tokens or an hour.
 - Light, up to 300,000 tokens and 10 minutes: `goal` and `known` may each be one sentence, and a missing `pilot` is only a reminder.
 
 `skill-test` takes the same five fields in a design of its own, with `question`, `if_keep` and `if_cut` in place of the comparisons.
 
-## More than two things: situation.json, and the design of a combined test
+## Several changes or options: situation.json, and the design of a combined test
 
 ```json
 {"changes": ["model", "prompt", "search"], "question": "which", "smallest_useful": 0.15, "differ": 0.30, "good_now": 0.60,

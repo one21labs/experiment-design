@@ -197,6 +197,39 @@ class WhenItDoesNotFit(unittest.TestCase):
         self.assertRegex(said.getvalue(), r"all against today: about [\d,]+ answers \(\d+ items to prove\)")
 
 
+class SecondTrial(unittest.TestCase):
+    """516 searches from 60 documents, scored by program, two changes to how a table is cut."""
+    CUTS = {"changes": ["head line on tables", "head line on lists"], "question": "whether", "smallest_useful": 0.05, "differ": 0.12, "good_now": 0.5}
+
+    def test_whether_names_the_next_best_with_its_cost(self):
+        r = s.choose(self.CUTS)
+        self.assertEqual(r["choice"], "package")
+        self.assertIn(r["runner_up"], ("combined", "one at a time"))
+        self.assertGreater(r["routes"][r["runner_up"]]["few"]["answers"], r["routes"]["package"]["few"]["answers"])
+
+    def test_changes_that_clash_have_no_package(self):
+        with self.assertRaises(c.Stop):
+            s.choose({**self.CUTS, "clash": True})
+
+    def test_it_says_which_bound_was_passed(self):
+        both = s.choose({**self.CUTS, "question": "which", "items_available": 516, "per_answer": 5000, "limit": 4_000_000})["why"]
+        self.assertIn("516 items you have", both)
+        self.assertIn("limit of 4,000,000", both)
+        items = s.choose({**self.CUTS, "question": "which", "items_available": 516, "per_answer": 5000, "limit": 400_000_000})["why"]
+        self.assertNotIn("limit of", items)
+        cost = s.choose({**self.CUTS, "question": "which", "per_answer": 5000, "limit": 4_000_000})["why"]
+        self.assertNotIn("items you have", cost)
+
+    def test_with_groups_it_agrees_with_compare_plan(self):
+        """Without groups it said 451 items where plan gave 64 % at 516."""
+        r = s.choose({**self.CUTS, "items_available": 4300, "groups": 500})
+        n = r["routes"]["package"]["few"]["items"]
+        d = {**design(2, n, groups=round(n * 500 / 4300), differ=0.12, smallest_useful=0.05), "looks": [{"items": n, "p": 0.05}],
+             "comparisons": [{"name": "x", "base": "a", "new": "b", "claim": "better", "if_shown": "ship", "if_not_shown": "keep"}]}
+        found = c.simulate(d, 0.05, c.ALIKE[-1], 1500, random.Random(1), 1)[0]
+        self.assertTrue(0.74 <= found <= 0.92, (n, found))
+
+
 class Rules(unittest.TestCase):
     """A rule for choosing, tried where nothing is better: one project's took the richer method when its lead was proven or over 3 points."""
 

@@ -41,6 +41,34 @@ class Gates(unittest.TestCase):
             self.assertEqual(names(r), ["Clear?"], goal)
             self.assertIn("Ask the user", r["refused"][0])
 
+    def test_an_assumed_goal_stops_a_paid_test(self):
+        """A first trial wrote "ASSUMPTION, nobody asked" as the user's words, and the plan said: freeze this, then run."""
+        for goal in ({**FULL["goal"], "assumed": True}, {**FULL["goal"], "confirmed": "ASSUMPTION, nobody asked: ship if better"},
+                     {**FULL["goal"], "confirmed": "nobody asked"}, {**FULL["goal"], "confirmed": "TODO"}):
+            r = g.check(design(goal=goal), 200, 100)
+            self.assertEqual(names(r), ["Clear?"], goal)
+            self.assertIn("before the paid run", r["refused"][0])
+
+    def test_an_assumed_goal_in_one_sentence_stops_a_light_paid_test_too(self):
+        r = g.check(design(goal="Assumed: pick the default.", known="Nothing found."), 20, 0)
+        self.assertEqual((r["tier"], names(r)), ("light", ["Clear?"]))
+
+    def test_an_assumed_goal_may_go_on_when_the_test_is_free_and_is_named(self):
+        r = g.check(design(goal={**FULL["goal"], "assumed": True}, usage={"per_answer": 0, "free_because": "no model"}), 500, 0)
+        self.assertEqual(r["refused"], [])
+        self.assertTrue(any("assumption" in n for n in r["notes"]))
+
+    def test_the_users_own_words_are_not_taken_for_a_placeholder(self):
+        for words in ("Not unless it is clearly better", "No, only the scans matter", "I assume cost matters less than quality", "Nobody should see a wrong number"):
+            self.assertEqual(g.check(design(goal={**FULL["goal"], "confirmed": words}), 200, 100)["refused"], [], words)
+
+    def test_a_placeholder_is_no_pilot(self):
+        for saw in ("PLACEHOLDER, not run", "not run", "tbd"):
+            self.assertEqual(names(g.check(design(pilot={"items": 3, "saw": saw}), 200, 100)), ["Works?"], saw)
+
+    def test_a_free_test_needs_a_reason_and_no_limit(self):
+        self.assertEqual(g.check(design(usage={"per_answer": 0, "free_because": "scored by program, no model"}), 1032, 0)["refused"], [])
+
     def test_nothing_open_means_do_not_test(self):
         r = g.check(design(known={**FULL["known"], "open": ""}), 200, 100)
         self.assertEqual(names(r), ["Known?"])

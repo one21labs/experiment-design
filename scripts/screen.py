@@ -293,8 +293,14 @@ def choose(x, look_further=True):
         order = sorted(routes, key=lambda r: routes[r]["few"]["answers"] if routes[r]["few"] else 1e9)
         why, label = "it needs the fewest answers to find and prove one option that is better", "few"
     elif k == 1 or x.get("question") == "whether":
-        routes, order, label = {"package": {"few": package}}, ["package"], "few"
-        why = "one comparison settles it" + ("" if k == 1 else ": everything on against today. It does not say which change did it")
+        if x.get("clash"):
+            raise Stop('"whether" asks about all the changes on together, and clash says that they cannot be. Ask "which", or give them as options.')
+        routes, order, label, why = {"package": {"few": package}}, ["package"], "few", "one comparison settles it"
+        if k > 1:
+            why += ": everything on against today. It does not say which change did it; the next best does"
+            others = routes_for_changes(w)
+            routes.update(others)
+            order += sorted(others, key=lambda r: others[r]["few"]["answers"] if others[r]["few"] else 1e9)
     else:
         routes = routes_for_changes(w)
 
@@ -324,12 +330,16 @@ def choose(x, look_further=True):
     if not open_routes:
         small = min((routes[r][label] for r in order if routes[r][label]), key=lambda s: s["answers"], default=None)
         need = f"the smallest needs {small['answers']:,} answers on {small['items']} items" if small else "none is within reach at any size tried"
+        past = [f"the {stock:,} items you have"] if small and stock and small["items"] > stock else []
+        if small and limit and small["answers"] * price > limit:
+            past.append(f"the limit of {limit:,} tokens (it takes {small['answers'] * price:,})")
+        need += ", over " + " and over ".join(past) if past else ""
         least = provable(x) if look_further else None
         reach = f"The smallest gain you can prove here is about {least:.0%}" if least else "No gain at all can be proved here"
         free = x.get("per_answer") == 0 and look_further
         return {"choice": "too small to prove it" if free else "no test", "runner_up": None, "routes": routes, "guesses": guesses, "at": label,
                 "provable": least,
-                "why": f"{need}, over the limit or the items you have. {reach}, not {gain:.0%}. "
+                "why": f"{need}. {reach}, not {gain:.0%}. "
                        + ("The answers cost nothing, so it may still be run where a choice must be made: say beforehand that it proves only a large "
                           "gain, and that without proof the simplest version stays" if free else
                           "Get more items, raise the limit with a reason, or do not run it: a test that cannot settle its question wastes what it "

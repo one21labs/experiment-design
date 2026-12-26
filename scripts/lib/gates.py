@@ -6,6 +6,7 @@ fields and their meaning are in skills/compare/references/files.md. A field show
 done well.
 """
 import math
+import re
 
 LIGHT_TOKENS, LIGHT_MINUTES = 300_000, 10
 LARGE_TOKENS, LARGE_MINUTES = 3_000_000, 60
@@ -13,6 +14,14 @@ LARGE_TOKENS, LARGE_MINUTES = 3_000_000, 60
 
 def text(value):
     return isinstance(value, str) and bool(value.strip())
+
+
+# A field that says it is empty. "Not unless it is better" or "I assume ..." are a user's words and stay.
+HOLLOW = re.compile(r"\W*(assum(ption|ed)\b|placeholder|to ?do\b|tbd\b|nobody (was )?asked|not (yet )?(asked|confirmed)|not (yet )?run\W*$)", re.I)
+
+
+def hollow(value):
+    return isinstance(value, str) and bool(HOLLOW.match(value))
 
 
 def number(value):
@@ -66,6 +75,13 @@ def check(design, answers, grades, minutes=None):
         refused.append("Clear?: the goal is not settled, and a test of the wrong thing is wasted whatever it shows. Ask the user what is being "
                        "tested, which decision it serves and which result would change that decision; write goal.decision, "
                        "goal.would_change and, in the user's own words, goal.confirmed.")
+    elif table(design, "goal").get("assumed") is True or hollow(table(design, "goal").get("confirmed")) or hollow(design.get("goal")):
+        if tokens == 0:
+            notes.append("The goal is an assumption. The test is free, so it may run; name the assumption in the report, and have the user "
+                         "confirm the goal before anything is done on the result.")
+        else:
+            refused.append("Clear?: the goal is an assumption, and that stops before the paid run. Show the user the question, the decision and what would "
+                           "change it; write their words in goal.confirmed and take goal.assumed out.")
     known = table(design, "known")
     searched = known.get("searched")
     places = text(searched) or (isinstance(searched, list) and bool(searched) and all(text(s) for s in searched))
@@ -74,7 +90,8 @@ def check(design, answers, grades, minutes=None):
                        "known.found and known.open (what is still unanswered). When nothing is open, use the answer and do not run the test.")
     pilot = table(design, "pilot")
     items = pilot.get("items")
-    if not (isinstance(items, int) and not isinstance(items, bool) and items >= 2 and text(pilot.get("saw"))):
+    if not (isinstance(items, int) and not isinstance(items, bool) and items >= 2 and text(pilot.get("saw"))
+            and not hollow(pilot["saw"])):
         if light:
             notes.append("Run 2 or 3 items first and read the raw replies: a broken set-up shows there, before the rest is spent.")
         else:
