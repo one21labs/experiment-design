@@ -506,6 +506,97 @@ class TestMissingPrograms(unittest.TestCase):
         self.assertNotIn("[cost]", r.stderr)
 
 
+class Consistency(unittest.TestCase):
+    """Whether a skill is followed the same way each time, beside whether it helps."""
+
+    @staticmethod
+    def cells(arm, scenario, *reps):
+        return [{"bid": f"{scenario}:{arm}:r{i}", "arm": arm, "scenario": scenario, "met": dict(enumerate(met, 1))}
+                for i, met in enumerate(reps, 1)]
+
+    EV = {"t1": {"id": "t1", "expectations": ["names the unit", {"text": "cites the page", "check": ["x"]}, "asks first"]}}
+
+    def test_each_step_is_counted_as_every_time_sometimes_or_never(self):
+        r = bs.consistency(self.cells("with", "t1", (True, True, False), (True, False, False), (True, True, False)), self.EV)
+        self.assertEqual((r["with"]["every"], r["with"]["some"], r["with"]["none"]), (1, 1, 1))
+        self.assertEqual(r["with"]["varied"], [{"task": "t1", "step": "cites the page", "met": "2 of 3"}])
+
+    def test_the_arms_are_kept_apart(self):
+        r = bs.consistency(self.cells("with", "t1", (True,) * 3, (True,) * 3) + self.cells("without", "t1", (False,) * 3, (True,) * 3), self.EV)
+        self.assertEqual((r["with"]["every"], r["without"]["some"]), (3, 3))
+
+    def test_one_graded_repeat_shows_nothing_about_consistency(self):
+        r = bs.consistency(self.cells("with", "t1", (True, True, True)), self.EV)
+        self.assertEqual((r["with"]["every"], r["with"]["not_repeated"]), (0, 3))
+
+    def test_the_verdict_does_not_change(self):
+        steady = self.cells("with", "t1", (True, True, False), (True, True, False)) + self.cells("without", "t1", (False,) * 3, (False,) * 3)
+        varied = self.cells("with", "t1", (True, True, False), (False, True, True)) + self.cells("without", "t1", (False,) * 3, (False,) * 3)
+        self.assertEqual(bs.aggregate(steady), bs.aggregate(varied))
+
+
+class GatesBeforeTheSpend(unittest.TestCase):
+    DESIGN = {
+        "question": "Is the skill worth its context?", "if_keep": "it stays installed", "if_cut": "it is removed",
+        "goal": {"decision": "keep the skill", "would_change": "no gain", "confirmed": "yes, keep or remove it"},
+        "known": {"searched": ["earlier results"], "found": "nothing", "open": "whether it helps"},
+        "pilot": {"items": 3, "saw": "whole replies"}, "usage": {"per_answer": 20000, "limit": 1_000_000}}
+
+    def bench(self, *extra, tasks=4, design=None):
+        import json, subprocess
+        with tempfile.TemporaryDirectory() as d:
+            ev = os.path.join(d, "evals.json")
+            with open(ev, "w", encoding="utf-8") as f:
+                json.dump([{"id": f"t{i}", "task": "say ok", "expectations": [{"text": "runs", "check": [sys.executable, "-c", "pass"]}]}
+                           for i in range(tasks)], f)
+            if design is not None:
+                with open(os.path.join(d, "design.json"), "w", encoding="utf-8") as f:
+                    f.write(design if isinstance(design, str) else json.dumps(design))
+                extra += ("--design", os.path.join(d, "design.json"))
+            arm = json.dumps([sys.executable, "-c", "print('ok')"])
+            return subprocess.run([sys.executable, os.path.join(HERE, "bench_skill.py"), "--evals", ev, "--with-cmd", arm,
+                                   "--without-cmd", arm, *extra], capture_output=True, text=True, cwd=d)
+
+    def test_the_cost_is_shown_without_a_design(self):
+        r = self.bench()
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("[cost] 4 tasks x 2 arms x 3 reps = 24 generations", r.stderr)
+        self.assertIn("--design", r.stderr)
+
+    def test_a_full_run_without_a_design_is_refused_even_with_yes(self):
+        r = self.bench("--yes")
+        self.assertEqual((r.returncode, r.stdout), (2, ""))
+        self.assertIn("NOT READY", r.stderr)
+        self.assertIn("--design", r.stderr)
+
+    def test_the_pilot_itself_needs_no_design(self):
+        r = self.bench("--yes", "--reps", "1", tasks=3)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_a_complete_design_runs_and_reports_consistency(self):
+        import json
+        r = self.bench("--yes", "--reps", "2", design=self.DESIGN)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout)["consistency"]["with"]["every"], 4)
+
+    def test_the_same_action_either_way_is_refused(self):
+        r = self.bench("--yes", design={**self.DESIGN, "if_cut": "it stays installed"})
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("same action", r.stderr)
+
+    def test_an_open_gate_is_named(self):
+        r = self.bench("--yes", design={k: v for k, v in self.DESIGN.items() if k != "goal"})
+        self.assertEqual(r.returncode, 2)
+        self.assertIn("Clear?", r.stderr)
+
+    def test_a_design_that_cannot_be_read_says_so(self):
+        for bad in ("{", "[]"):
+            r = self.bench("--yes", design=bad)
+            self.assertEqual(r.returncode, 2)
+            self.assertIn("design.json", r.stderr)
+            self.assertNotIn("Traceback", r.stderr)
+
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 

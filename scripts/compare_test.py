@@ -717,5 +717,53 @@ class SafeguardsAtTheCommandLine(unittest.TestCase):
                 self.assertIn(item, r.stdout)
 
 
+GATES = {
+    "goal": {"decision": "which is the default", "would_change": "a gain of 15 points", "confirmed": "yes, the default"},
+    "known": {"searched": ["earlier results"], "found": "nothing on this", "open": "whether B is better"},
+    "pilot": {"items": 3, "saw": "whole replies"}, "usage": {"per_answer": 2000, "per_grade": 500, "limit": 2_000_000},
+}
+
+
+class GatesAtThePlan(unittest.TestCase):
+    def plan(self, **kw):
+        d = design(looks=[{"items": 160, "p": 0.05}], **kw)
+        d["comparisons"][0].pop("bad_margin")
+        with tempfile.TemporaryDirectory() as t:
+            f = Path(t, "design.json")
+            f.write_text(json.dumps(d), encoding="utf-8")
+            return run("plan", f)
+
+    def test_a_design_with_its_gates_is_ready(self):
+        r = self.plan(**GATES)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("320 answers x 2,000 + 736 grades x 500 = about 1,008,000 tokens", r.stdout)  # 2 judges, 320 answers and 48 plants
+        self.assertIn("freeze this file", r.stdout)
+
+    def test_a_design_without_them_is_not_ready_but_its_sizes_are_shown(self):
+        r = self.plan()
+        self.assertEqual(r.returncode, 1)
+        for word in ("Chance of proving", "NOT READY", "Clear?", "Known?", "Works?", "Worth it?"):
+            self.assertIn(word, r.stdout)
+        self.assertNotIn("freeze this file", r.stdout)
+
+    def test_a_version_in_two_comparisons_is_counted_once_and_a_program_costs_no_grade(self):
+        second = {"name": "D2", "base": "B", "new": "C", "claim": "better", "if_shown": "C", "if_not_shown": "B"}
+        d = design(judges=["program"])
+        d["comparisons"].append(second)
+        self.assertEqual(c.amount(d), (480, 0))
+
+    def test_a_large_test_with_one_look_is_told_of_the_second(self):
+        r = self.plan(**{**GATES, "usage": {"per_answer": 20000, "per_grade": 500, "limit": 9_000_000},
+                         "review": {"by": "another model", "found": "nothing", "changed": "nothing"}})
+        self.assertEqual(r.returncode, 0, r.stdout)
+        self.assertIn("two looks", r.stdout)
+
+    def test_read_does_not_ask_for_them(self):
+        with tempfile.TemporaryDirectory() as t:
+            d, g, plants, marks = frozen_test(t)
+            self.assertNotIn("goal", json.loads(Path(d).read_text(encoding="utf-8")))
+            self.assertEqual(run("read", d, g, "--look", 1, "--plants", plants, marks).returncode, 0)
+
+
 if __name__ == "__main__":
     unittest.main()

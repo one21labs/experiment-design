@@ -19,6 +19,9 @@ from functools import lru_cache
 from pathlib import Path
 from statistics import NormalDist
 
+sys.path.insert(0, str(Path(__file__).resolve().parent / "lib"))
+import gates  # noqa: E402
+
 FALSE_ALARMS = 0.0575  # 5 % plus the noise of the simulation
 ALIKE = (0.0, 0.15)    # share of the spread that belongs to the group: none, and a common high value
 MIXES = 200            # random ways for doubtful grades to fall, beside the two extremes
@@ -354,6 +357,35 @@ def unchecked_judges(d, rows, plants, marks):
     return out
 
 
+# --- gates ----------------------------------------------------------------------------------------------------------------
+
+PLANTED = 48  # the skill asks for 24 good and 24 faulty ones
+
+
+def amount(d):
+    """(answers, grades by a model) of the whole test. A version that stands in two comparisons is answered once. The referee's
+    grades are left out: how many answers the judges split on is not known before."""
+    versions = {x[side] for x in d["comparisons"] for side in ("base", "new")}
+    answers, judges = d["looks"][-1]["items"] * len(versions), len(set(d["judges"]) - EXEMPT)
+    return answers, (answers + PLANTED) * judges if judges else 0
+
+
+def show_gates(d, r):
+    """The steps before a run, after the sizes. True when none is open."""
+    g = gates.check(d, *amount(d), minutes=r["minutes"][-1] if r["minutes"] else None)
+    print("\n" + gates.sum_line(g))
+    if g["tier"] == "large" and len(d["looks"]) == 1:
+        g["notes"].append("One look only. A plan with two looks (section 4 of the skill) can end a clear result early.")
+    for note in g["notes"]:
+        print("Note:", note)
+    if g["refused"]:
+        print("NOT READY: these steps come before the run, in this order:")
+        for line in g["refused"]:
+            print(f"  {line}")
+        print("Next: do the first one, write it in the design and run `plan` again (fields: skills/compare/references/files.md).")
+    return not g["refused"]
+
+
 # --- freeze ---------------------------------------------------------------------------------------------------------------
 
 def git(folder, *args):
@@ -668,7 +700,7 @@ def show_plan(d, r):
     elif not r["safe"]:
         print("Large enough only when items of a group are unrelated. More groups help most; else say so in the report.")
     else:
-        print("Large enough. Next: freeze this file (commit it) before any grade is seen, then run.")
+        print("Large enough.")
 
 
 def show_read(d, r):
@@ -725,7 +757,10 @@ def main(argv=None):
         if a.what == "plan":
             r = plan(d)
             show_plan(d, r)
-            return 0 if r["ready"] else 1
+            passed = show_gates(d, r)
+            if r["ready"] and passed:
+                print("Next: freeze this file (commit it) before any grade is seen, then run.")
+            return 0 if r["ready"] and passed else 1
         if a.what == "read":
             rows = lines(a.grades)
             plants, marks = map(lines, a.plants) if a.plants else (None, None)

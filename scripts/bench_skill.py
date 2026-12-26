@@ -15,9 +15,10 @@ Prints a cost estimate and refuses to spend without --yes (the refusal ADR 0016 
 condition for /bench being model-invocable at all).
 """
 import argparse, json, ntpath, os, re, shutil, sys
+from collections import defaultdict
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "lib"))
-import rubric, benchstats  # noqa: E402
+import rubric, benchstats, gates  # noqa: E402
 from judge import make_judge, met_map, JudgeError, BACKENDS  # noqa: E402
 from substrate import make_substrate  # noqa: E402
 from spend_guard import add_spend_flag, require_yes  # noqa: E402
@@ -213,6 +214,55 @@ def aggregate(cells, with_arm="with", without_arm="without", practical=0.0):
             "per_scenario": {k: round(v, 3) for k, v in delta["per_scenario"].items()}}
 
 
+def consistency(cells, evals_by_id):
+    """For each arm: how many steps (one expectation of one task) were met in every repeat, in some, in none. A skill describes a
+    process to follow, and an average hides a step that is followed only now and then. Reported beside the verdict, never part of
+    it. A step graded in fewer than two repeats says nothing about this and is counted apart."""
+    seen = defaultdict(list)
+    for c in cells:
+        for i, met in c["met"].items():
+            seen[c["arm"], c["scenario"], i].append(bool(met))
+    out = {}
+    for (arm, task, i), met in seen.items():
+        r = out.setdefault(arm, {"every": 0, "some": 0, "none": 0, "not_repeated": 0, "varied": []})
+        if len(met) < 2:
+            r["not_repeated"] += 1
+        elif all(met) or not any(met):
+            r["every" if met[0] else "none"] += 1
+        else:
+            r["some"] += 1
+            r["varied"].append({"task": task, "step": text_of(evals_by_id[task]["expectations"][i - 1]), "met": f"{sum(met)} of {len(met)}"})
+    return out
+
+
+PILOT_TASKS = 3
+
+
+def open_gates(path, tasks, reps, answers, grades):
+    """What still has to be done before this run, as lines to print; empty when it may start. The pilot itself needs no design."""
+    if path is None:
+        if tasks <= PILOT_TASKS and reps == 1:
+            return []
+        return [f"no design. Run a pilot first (at most {PILOT_TASKS} tasks with --reps 1 needs none), then write a design and pass it with "
+                "--design design.json (fields: skills/compare/references/files.md, with if_keep and if_cut)."]
+    try:
+        with open(path, encoding="utf-8-sig") as f:
+            d = json.load(f)
+    except (OSError, ValueError) as e:
+        return [f"{path} cannot be read as JSON in UTF-8 ({e}). Correct the file and run again."]
+    if not isinstance(d, dict):
+        return [f"{path} is not a JSON object. Start from the example in skills/compare/references/files.md."]
+    r, lines = gates.check(d, answers, grades), []
+    if not (gates.text(d.get("if_keep")) and gates.text(d.get("if_cut"))):
+        lines.append("if_keep and if_cut are missing. Write what will be done after each verdict, before the run.")
+    elif d["if_keep"].strip() == d["if_cut"].strip():
+        lines.append(f"both verdicts lead to the same action ({d['if_keep']}), so the run is not worth its cost. Do not run it.")
+    print(gates.sum_line(r), file=sys.stderr)
+    for note in r["notes"]:
+        print("NOTE: " + note, file=sys.stderr)
+    return lines + r["refused"]
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--evals", required=True, help="JSON list of {id, task, expectations[]}, or a skill's evals/evals.json "
@@ -232,6 +282,8 @@ def main():
     ap.add_argument("--practical", type=float, default=0.0,
                     help="pre-registered minimum difference worth having; KEEP needs the CI's "
                          "lower bound above it (benchstats.keep_verdict)")
+    ap.add_argument("--design", help="the design (JSON): what the test is for, what is known, the pilot, the usage limit. Needed for a "
+                         f"paid run of more than {PILOT_TASKS} tasks or more than one repeat")
     ap.add_argument("--out", default="-")
     add_spend_flag(ap, "paid generation")
     a = ap.parse_args()
@@ -264,9 +316,14 @@ def main():
     for g in gaps:  # before the spend prompt, so a dry run shows it
         print("WARNING: arms not locked down — " + g, file=sys.stderr)
     n_gen = len(evals) * 2 * a.reps
+    waiting = open_gates(a.design, len(evals), a.reps, n_gen, n_judged * 2 * a.reps)
+    if waiting:  # shown with the free estimate too, so the next step is known before anyone types --yes
+        print("NOT READY: these steps come before the paid run, in this order:\n" + "\n".join("  " + x for x in waiting), file=sys.stderr)
     require_yes(a.yes, f"{len(evals)} tasks x 2 arms x {a.reps} reps = {n_gen} generations + "
                        f"{n_judged * 2 * a.reps} judge calls (judge={a.judge}, "
                        f"substrate={a.substrate})")
+    if waiting:
+        sys.exit(2)
 
     sub = make_substrate(a.substrate)
     # 'auto' resolves per judge.AUTO_ORDER; raises with remedy if none. Script checks only: no judge.
@@ -291,7 +348,8 @@ def main():
     cells, errs = grade_all(gen, evals_by_id, judge)
     report = {"skill_evals": a.evals, "judge": judge.name if judge else "none (script checks only)",
               "n_tasks": len(evals),
-              "n_reps": a.reps, "errors": errs, **aggregate(cells, practical=a.practical)}
+              "n_reps": a.reps, "errors": errs, **aggregate(cells, practical=a.practical),
+              "consistency": consistency(cells, evals_by_id)}
     if judge and judge.fallback_note:  # same-family judge: the caveat travels with the numbers
         report["judge_fallback"] = judge.fallback_note
     if gaps:  # unverified isolation: same pattern, a possible confounded null
