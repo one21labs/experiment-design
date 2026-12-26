@@ -80,7 +80,8 @@ def call_grok(prompt):
     try:
         with judge.grok_homes() as env, tempfile.TemporaryDirectory(dir=judge.nameless_folder()) as cwd:
             r = subprocess.run(
-                [GROK, "--prompt-file", pf, "--output-format", "json", "--json-schema", GRADE_SCHEMA,
+                [GROK, "--prompt-file", pf,  # one-caller: allow (frozen prototype)
+                 "--output-format", "json", "--json-schema", GRADE_SCHEMA,
                  *judge.GROK_SANDBOX],
                 capture_output=True, text=True, timeout=300, cwd=cwd, env=env)
         if r.returncode != 0:

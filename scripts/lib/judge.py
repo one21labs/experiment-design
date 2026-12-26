@@ -189,7 +189,7 @@ class GrokJudge(_CostTracking):
     def __init__(self, bin=None, timeout=300):
         # Portable resolution: explicit arg, then $GROK_BIN, then PATH, then the default installer
         # location. Works when experiment-design is installed as a plugin on any machine.
-        self.bin = (bin or os.environ.get("GROK_BIN") or shutil.which("grok")
+        self.bin = (bin or os.environ.get("GROK_BIN") or shutil.which("grok")  # one-caller: allow (this backend)
                     or os.path.expanduser("~/.grok/bin/grok"))
         self.timeout = timeout
         self.cwd = None  # made by the first grade(), removed with this judge: empty, so no project
@@ -206,8 +206,8 @@ class GrokJudge(_CostTracking):
                                                                    dir=nameless_folder())
                 with grok_homes() as env:
                     r = subprocess.run(
-                        [self.bin, "--prompt-file", pf, "--output-format", "json",
-                         "--json-schema", json.dumps(schema), *GROK_SANDBOX],
+                        [self.bin, "--prompt-file", pf,  # one-caller: allow (checked by grok_offer.py)
+                         "--output-format", "json", "--json-schema", json.dumps(schema), *GROK_SANDBOX],
                         capture_output=True, timeout=self.timeout, cwd=self.cwd.name, env=env,
                         **PIPES)
             except subprocess.TimeoutExpired:
@@ -400,7 +400,7 @@ class CachedJudge(_CostTracking):
 # than a new branch in the resolver. `env_bin` names the override for a CLI installed off PATH,
 # which is the common case, not the exception.
 BACKENDS = {
-    "grok":    {"cls": GrokJudge,    "bin": "grok",    "env_bin": "GROK_BIN",    "cross_family": True},
+    "grok":    {"cls": GrokJudge,    "bin": "grok",    "env_bin": "GROK_BIN",    "cross_family": True},  # one-caller: allow (a name)
     "copilot": {"cls": CopilotJudge, "bin": "copilot", "env_bin": "COPILOT_BIN", "cross_family": True},
     "command": {"cls": CommandJudge, "bin": None,      "env_bin": None,          "cross_family": True},
     "claude":  {"cls": ClaudeJudge,  "bin": "claude",  "env_bin": None,          "cross_family": False},
