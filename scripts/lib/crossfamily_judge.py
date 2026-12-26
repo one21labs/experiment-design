@@ -10,14 +10,18 @@ Reads the frozen dir read-only; writes only to --out. Grok invoked headless with
 schema-constrained structured output (identical GRADE schema to grade_i2.workflow.js).
 
 Kept as the append-only prototype snapshot behind PROTOTYPE-i2-result.json (ADR 0057). Live
-pipelines import rubric.py + judge.py instead — do not extend or import this copy.
+pipelines import rubric.py + judge.py instead — do not extend or import this copy. Changed since the
+prototype ran: the CLI's tools, home and working folder are judge.py's, because its own deny list left
+file and shell tools in place and each call carried the user's login name (25-Dec-2026).
 """
 import argparse, json, os, subprocess, sys, tempfile, statistics
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import judge  # noqa: E402
+
 GROK = os.path.expanduser("~/.grok/bin/grok")
-DENY = "Bash,Read,Write,Edit,WebSearch,WebFetch"  # known-good set; longer lists trip a grok tool-config bug
 MODEL = "grok-4.5"
 
 GRADE_SCHEMA = json.dumps({
@@ -74,10 +78,12 @@ def call_grok(prompt):
     with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as f:
         f.write(prompt); pf = f.name
     try:
-        r = subprocess.run(
-            [GROK, "--prompt-file", pf, "--output-format", "json", "--json-schema", GRADE_SCHEMA,
-             "--disallowed-tools", DENY],
-            capture_output=True, text=True, timeout=300)
+        with judge.grok_homes() as env, tempfile.TemporaryDirectory(dir=judge.nameless_folder()) as cwd:
+            r = subprocess.run(
+                [GROK, "--prompt-file", pf,  # one-caller: allow (frozen prototype)
+                 "--output-format", "json", "--json-schema", GRADE_SCHEMA,
+                 *judge.GROK_SANDBOX],
+                capture_output=True, text=True, timeout=300, cwd=cwd, env=env)
         if r.returncode != 0:
             return None, f"exit {r.returncode}: {r.stderr[-300:]}"
         obj = json.loads(r.stdout)

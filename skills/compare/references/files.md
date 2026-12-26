@@ -16,7 +16,14 @@
   ],
   "looks": [{"items": 100, "p": 0.02}, {"items": 160, "p": 0.042}],
   "groups": 47, "differ": 0.30, "bad_differ": 0.10, "smallest_useful": 0.15,
-  "seconds": {"old": 15, "new": 32, "new-small": 16}
+  "seconds": {"old": 15, "new": 32, "new-small": 16},
+  "goal": {"decision": "which search ships in the next release", "would_change": "a gain under 15 points, or more wrong answers",
+           "confirmed": "yes: ship the new one only if it is clearly better, and the small model if it is as good"},
+  "known": {"searched": ["our results of the last year", "published search tests"], "found": "better on web pages (+12 points)",
+            "open": "whether that holds on scanned manuals"},
+  "pilot": {"items": 3, "saw": "all nine replies complete; the new search cites the page"},
+  "usage": {"per_answer": 3000, "per_grade": 1000, "limit": 3000000},
+  "review": {"by": "a model of another maker, given the design only", "found": "too few scanned manuals", "changed": "47 manuals, not 20"}
 }
 ```
 
@@ -34,6 +41,53 @@ equal, and each limit on bad answers would fail an unchanged version about half 
 - `bad_expected` (optional, in a comparison): the fall in bad answers you expect, below zero (`-0.05` for 5 points fewer). `plan` then
   shows how often the limit is met at that fall. Set it before the run, with your reason, never to make a plan pass.
 - `seconds` (optional): machine seconds for one item, for the time estimate.
+
+The steps before a run. `plan` ends NOT READY while one is missing; `read` does not ask for them, so older designs stay readable.
+
+- `goal`: the `decision` the test serves, the result that `would_change` it, and the user's own words that `confirmed` it. When nobody could be
+  asked: the assumption, with `assumed`: true. That stops a paid test until the user has spoken.
+- `known`: where you `searched`, what you `found`, what is still `open`. Nothing open: use the answer, do not test.
+- `pilot`: how many `items` were tried first (2 or more) and what you `saw` in the raw replies.
+- `usage`: tokens `per_answer` and `per_grade`, input and output together, from the pilot's own records, and the `limit`. A 0 needs
+  `free_because` ("a local model", "scored by program, no model"), and a test that costs nothing needs no `limit`. Answers are the items of the last look times the versions; grades are the answers and 48 planted ones
+  times the judges that are models. Grades of a referee come on top.
+- `review`: `by` whom, what they `found`, what was `changed`. Needed over 3,000,000 tokens or an hour.
+- Light, up to 300,000 tokens and 10 minutes: `goal` and `known` may each be one sentence, and a missing `pilot` is only a reminder.
+
+`skill-test` takes the same five fields in a design of its own, with `question`, `if_keep` and `if_cut` in place of the comparisons.
+
+## Several changes or options: situation.json, and the design of a combined test
+
+```json
+{"changes": ["model", "prompt", "search"], "question": "which", "smallest_useful": 0.15, "differ": 0.30, "good_now": 0.60,
+ "helpful": "few", "items_available": 400, "per_answer": 5000, "limit": 4000000}
+```
+
+- `changes`: 1 to 8 things that can each be on or off, or `options`: 2 to 20 replacements for one thing. `clash`: true when the changes cannot all be
+  on together.
+- `question`: "whether" (ship them all?) or "which" (find the ones that help).
+- `smallest_useful` is the gain of one change worth having. `differ` and `good_now` (the share that is good today) are guessed when left out, and the
+  answer says so. `helpful` ("few", "half", "most") only when there is a reason to expect it.
+
+- `items_available` with `groups` (how many different sources they come from): the sizes then allow for items that are alike.
+- `per_answer`: 0 when an answer costs nothing. A test that is too small is then named as such, with what it can still prove.
+
+`screen.py rule rule.json` tries a rule of your own: `{"items": 204, "groups": 111, "differ": 0.14, "options": 3, "lead": 0.03, "smallest_useful": 0.05}`.
+
+A combined test has a design of its own, for `screen.py sheet` and `read`: `question`, `grades`, `good`, `judges`, `sets`, `groups`, `differ` and
+`smallest_useful` as above, `changes` (2 to 8), `items`, and the steps before a run (`goal`, `known`, `pilot`, `usage`, `review`). `sheet` adds the hash
+of the run list to it; commit both. In its grades.jsonl the `version` is the mix as the sheet writes it: "101" is the first and third change on.
+
+## One version against a mark: the design for mark.py
+
+```json
+{"question": "Is the assistant right on 90 % of text questions?", "version": "assistant", "mark": 0.90, "expected": 0.96, "items": 240, "groups": 60,
+ "grades": ["right", "wrong"], "good": ["right"], "judges": ["program"], "if_reached": "ship it", "if_not": "work on the largest cause of misses",
+ "sets": {"tuning": "tuning.jsonl", "held_out": "held-out.jsonl"}}
+```
+
+Add the steps before a run (`goal`, `known`, `pilot`, `usage`, `review`) as for any test. `expected` is how good the version is believed to be: a
+version just above its mark needs very many items. The grades have the form below, with `version` as in the design.
 
 ## grades.jsonl: one line for each item, version and judge
 
@@ -92,4 +146,4 @@ left out): good ones refused, faulty ones let through, bad ones called something
 - p decides `better`; the interval may leave out zero while p does not pass. That is a hint, not a proof.
 
 Sources: paired and clustered error bars for model tests, Miller 2024 (arXiv:2411.00640); planted-answer checks and rules
-fixed in advance, `skills/bench/references/` here; planned looks after Pocock and O'Brien-Fleming, limits set by simulation.
+fixed in advance, `skills/skill-test/references/` here; planned looks after Pocock and O'Brien-Fleming, limits set by simulation.

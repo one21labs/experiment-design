@@ -5,7 +5,7 @@ WHY THIS EXISTS (owner direction, 26-Jul-2026: "Find a way to poke yoke hedging 
 hacking"). An agent designing a measurement against its own artifact produces designs that cannot
 falsify it and does not notice -- four instances in one session, none caught by the author, all
 caught by a foreign-family reviewer. The doctrine and the recorded instances live in
-`skills/bench/references/evaluating-your-own-work.md`; this file is the executable half, because
+`skills/skill-test/references/evaluating-your-own-work.md`; this file is the executable half, because
 ADR 0083 already established that a vigilance rule alone does not hold (task focus narrows past
 it) and ADR 0047 puts prevention above detection.
 

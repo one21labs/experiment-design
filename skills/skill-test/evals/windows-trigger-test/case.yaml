@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: windows-trigger-test
+expected_outcome: |
+  Commands for trigger.py with `python` that run on Windows as it is: the two descriptions compared in one run, and a note that
+  the installed skill can load less often among the user's other skills, with how to test that.

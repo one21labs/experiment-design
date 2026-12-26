@@ -23,16 +23,21 @@ Backends:
 
 Adding a family is a registry entry, not a new branch in the resolver — see BACKENDS below.
 """
-import json, os, re, shutil, subprocess, tempfile
+import contextlib, getpass, json, os, re, shutil, subprocess, tempfile
 import costing
+import outside_call
 import proc
 import usage_guard
-from hermetic_driver import build_env, neutral_cwd
+from hermetic_driver import build_env, instructions_above, neutral_cwd
 from usage_guard import text_of
 
-# Pure-text sandbox = an ALLOW-list. grok's --disallowed-tools is a no-op (planted-file probe,
-# 29-Jul-2026: the token came back under both tool-name casings); --tools with one harmless tool held.
-GROK_TOOLS = "todo_write"
+# Pure-text sandbox = an ALLOW-list with one harmless tool. A deny list alone did not hold
+# (planted-file probe, 29-Jul-2026). The allow-list leaves grok's two tools for the user's
+# connections in place; denying those two by name does work (1.0.116, checked with grok_offer.py).
+# The list, grok's folders and its hidden home are outside_call.py's: a copy that a script writes, so
+# a fault in what a judge may see is mended once. Model, effort and turns stay grok's own defaults here.
+GROK_SANDBOX = outside_call.GROK_TOOLS
+GROK_TOOLS = GROK_SANDBOX[1]
 
 # The generator's family. A "cross-family" judge is only cross-family if we know WHO answered, and
 # a router that picks per call may pick this family: GitHub Copilot's `auto` was measured listing
@@ -167,6 +172,36 @@ class _CostTracking:
             return round(costing.notional_cost(type(self).name, self.usage), 4)
 
 
+def work_folders():
+    """Where grok's empty folders may be made, in order of choice."""
+    return [os.environ.get("GROK_JUDGE_WORKDIR"), tempfile.gettempdir(),
+            os.environ.get("ProgramData"), "/var/tmp"]
+
+
+def nameless_folder():
+    """A folder whose path names no user: grok can tell its model the path it works in."""
+    try:
+        folder = outside_call.work_folder([getpass.getuser()], work_folders())
+    except outside_call.Refused:
+        raise JudgeUnreachable("every folder grok could work in names this computer's user, and grok "
+                               "tells its model that path; nothing was sent. Set $GROK_JUDGE_WORKDIR "
+                               "to an existing folder whose path holds no user name")
+    found = instructions_above(folder)
+    if found:
+        raise JudgeUnreachable(f"grok would work in {folder}, below {found}, whose instructions could "
+                               f"reach the judge; nothing was sent. Set $GROK_JUDGE_WORKDIR to a "
+                               f"folder with no CLAUDE.md above it")
+    return folder
+
+
+@contextlib.contextmanager
+def grok_homes():
+    """The environment under which grok names no user: an empty home folder, and grok's own (with the
+    sign-in) through a link that names nobody. outside_call.py says why and does it."""
+    with outside_call.grok_homes(nameless_folder()) as homes:
+        yield dict(os.environ, **homes)
+
+
 class GrokJudge(_CostTracking):
     """grok CLI. No model flag is passed (none is known to this repo), so the model is NOT pinned:
     every call reads back who served it (the envelope's `modelUsage` keys), `name` becomes that
@@ -177,10 +212,11 @@ class GrokJudge(_CostTracking):
     def __init__(self, bin=None, timeout=300):
         # Portable resolution: explicit arg, then $GROK_BIN, then PATH, then the default installer
         # location. Works when experiment-design is installed as a plugin on any machine.
-        self.bin = (bin or os.environ.get("GROK_BIN") or shutil.which("grok")
+        self.bin = (bin or os.environ.get("GROK_BIN") or shutil.which("grok")  # one-caller: allow (this backend)
                     or os.path.expanduser("~/.grok/bin/grok"))
         self.timeout = timeout
-        self.cwd = neutral_cwd("grok-judge")  # empty: no project context to discover
+        self.cwd = None  # made by the first grade(), removed with this judge: empty, so no project
+                         # context to discover
         self._init_usage()
 
     def grade(self, prompt, schema):
@@ -193,10 +229,13 @@ class GrokJudge(_CostTracking):
             raise JudgeError(f"grok not run: the prompt file could not be written ({e})")
         try:
             try:
-                r = subprocess.run(
-                    [self.bin, "--prompt-file", pf, "--output-format", "json",
-                     "--json-schema", json.dumps(schema), "--tools", GROK_TOOLS],
-                    capture_output=True, timeout=self.timeout, cwd=self.cwd)
+                self.cwd = self.cwd or tempfile.TemporaryDirectory(prefix="grok-judge-",
+                                                                   dir=nameless_folder())
+                with grok_homes() as env:
+                    r = subprocess.run(
+                        [self.bin, "--prompt-file", pf,  # one-caller: allow (checked by grok_offer.py)
+                         "--output-format", "json", "--json-schema", json.dumps(schema), *GROK_SANDBOX],
+                        capture_output=True, timeout=self.timeout, cwd=self.cwd.name, env=env)
             except subprocess.TimeoutExpired:
                 # Contract consistency: timeout is a JudgeError like every other failure mode —
                 # a caller's per-cell handler must be able to catch ONE exception type (a raw
@@ -397,7 +436,7 @@ class CachedJudge(_CostTracking):
 # than a new branch in the resolver. `env_bin` names the override for a CLI installed off PATH,
 # which is the common case, not the exception.
 BACKENDS = {
-    "grok":    {"cls": GrokJudge,    "bin": "grok",    "env_bin": "GROK_BIN",    "cross_family": True},
+    "grok":    {"cls": GrokJudge,    "bin": "grok",    "env_bin": "GROK_BIN",    "cross_family": True},  # one-caller: allow (a name)
     "copilot": {"cls": CopilotJudge, "bin": "copilot", "env_bin": "COPILOT_BIN", "cross_family": True},
     "command": {"cls": CommandJudge, "bin": None,      "env_bin": None,          "cross_family": True},
     "claude":  {"cls": ClaudeJudge,  "bin": "claude",  "env_bin": None,          "cross_family": False},

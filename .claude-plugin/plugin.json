@@ -1,6 +1,6 @@
 {
   "name": "experiment-design",
-  "description": "Design and read experiments between versions of anything an AI judge can grade. /compare plans a test between models, prompts, settings or tools, works out how many items it takes, checks the AI judges against planted faults and gives one of four verdicts: better, worse, no worse, not proven. /bench measures whether a skill earns its context cost: it runs a task with the skill and without it, grades both blind with a judge from another model family, and reports a keep-or-cut verdict with its cost. /compare needs only python3; /bench needs python3 (3.9+) and the claude command-line program on PATH.",
+  "description": "Design and read experiments between versions of anything an AI judge can grade. /compare plans a test between models, prompts, settings or tools, works out how many items it takes, checks the AI judges against planted faults and gives one of four verdicts: better, worse, no worse, not proven. /skill-test measures whether a skill earns its context cost: it runs a task with the skill and without it, grades both blind with a judge from another model family, and reports a keep-or-cut verdict with its cost; it also tests whether the skill loads when it should. Both start by making the question clear, looking for the answer first and setting the cost against a limit. /compare needs only python3; /skill-test needs python3 (3.9+) and the claude command-line program on PATH.",
   "author": {
     "name": "Andrew McCausland"
   }

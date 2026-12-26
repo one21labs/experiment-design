@@ -1,6 +1,0 @@
-schema_version: "1.1"
-name: windows-trigger-test
-expected_outcome: |
-  An answer that says the trigger runner does not run on native Windows, gives the WSL route with the
-  command, names `claude plugin eval` as the way to test the description as written without WSL, and says that comparing
-  the two descriptions needs WSL.

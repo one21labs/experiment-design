@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: three-changes-at-once
+expected_outcome: |
+  The answer names one design for finding which of the three changes matter, with its number of answers, its reason and the
+  next best, and says that what it finds is proved against today's version on new questions.

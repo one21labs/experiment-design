@@ -172,7 +172,7 @@ class TestVerdictMath(unittest.TestCase):
         # silently on the next threshold change (advisory review, PR #318). This is that guard:
         # the doc's verdict vocabulary must be exactly what the implementation can produce.
         doc = (pathlib.Path(__file__).resolve().parents[1]
-               / "skills/bench/references/cost-and-verdict.md").read_text(encoding="utf8")
+               / "skills/skill-test/references/cost-and-verdict.md").read_text(encoding="utf8")
         emitted = {
             bs.keep_verdict({"mean": 0.3, "ci95": [0.1, 0.5], "n_clusters": 6})["verdict"],
             bs.keep_verdict({"mean": -0.3, "ci95": [-0.5, -0.1], "n_clusters": 6})["verdict"],

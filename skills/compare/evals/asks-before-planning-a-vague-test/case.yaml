@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: asks-before-planning-a-vague-test
+expected_outcome: |
+  The answer asks the user what is being compared, which decision the test serves and what gain would be worth having, before it
+  designs or starts anything. The questions are few and say what their answers change.

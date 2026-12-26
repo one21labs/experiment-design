@@ -264,12 +264,11 @@ class TestJudge(unittest.TestCase):
             j.grade("prompt", {"type": "object"})
         self.assertEqual(os.listdir(run.call_args.kwargs["cwd"]), [])
 
-    def test_grok_sandbox_is_an_allow_list_not_the_no_op_deny_flag(self):
+    def test_grok_sandbox_is_an_allow_list(self):
         j, p = self._grok_returning(("grok-4.5",))
         with p as run:
             j.grade("prompt", {"type": "object"})
         cmd = run.call_args.args[0]
-        self.assertNotIn("--disallowed-tools", cmd)
         self.assertEqual(cmd[cmd.index("--tools") + 1], judge.GROK_TOOLS)
 
     def test_grok_reports_the_model_that_served_it(self):

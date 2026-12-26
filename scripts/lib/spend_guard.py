@@ -1,8 +1,8 @@
 """One home for the paid-run refusal shared by every spending entry point.
 
-`bench` is model-invocable (ADR 0016), so a paid subcommand must refuse by default rather than
+`skill-test` is model-invocable (ADR 0016), so a paid subcommand must refuse by default rather than
 rely on the caller remembering a flag. Two entry points spend — `bench_skill.py` (generation +
-judge calls) and `run_eval.py` (one `claude -p` per query per run) — and they had the same
+judge calls) and `trigger.py` (one `claude -p` per query per run) — and an earlier pair had the
 refusal copy-pasted, which is exactly the drift the one-home rule exists to stop.
 """
 import sys

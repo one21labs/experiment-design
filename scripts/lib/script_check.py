@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Script-graded expectations for /bench skill: an executable check in place of the judge.
+"""Script-graded expectations for bench_skill.py: an executable check in place of the judge.
 
 An expectation written as {"text": ..., "check": [argv...]} is met when its check exits 0 and not
 met when it exits 1. The check reads the arm's reply on stdin and finds it again at
@@ -12,7 +12,7 @@ timeout, or a check that will not launch is a CheckError: the cell is recorded a
 scored as not met, the same rule the judge's failures follow. One case that rule cannot see: a Python
 check that dies on an exception also exits 1. It is scored not met (json.load on a reply that is not
 JSON is often the whole check) and named in the report, so a broken check shows. An executable check has no family
-bias at all (skills/bench/references/empirical-evals.md, "Mechanize first").
+bias at all (skills/skill-test/references/empirical-evals.md, "Mechanize first").
 """
 import io, os, re, shutil, subprocess, tempfile
 import proc
