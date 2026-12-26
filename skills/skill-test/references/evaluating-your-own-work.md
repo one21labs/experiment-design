@@ -1,7 +1,7 @@
 # Evaluating your own work
 
 Read this before designing any measurement where one of the things being compared is something
-you wrote. That includes every `/bench skill` run on a house skill, every ours-vs-theirs
+you wrote. That includes every `bench_skill.py` run on a house skill, every ours-vs-theirs
 comparison, and every "did my change help" verdict.
 
 ## The failure mode

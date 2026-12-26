@@ -34,7 +34,7 @@ estimate is the signal to re-derive the estimate, not to raise the cap. A retrie
 for both attempts (`cost_gate.call_charge_usd`).
 
 **Usage-limit pause (ADR 0099):** every hermetic-driver generation and Claude-judge call goes
-through `usage_guard` (native `/bench skill` generation and `/bench trigger` do not): at 80% of any
+through `usage_guard` (native `bench_skill.py` generation and `trigger.py` do not): at 80% of any
 subscription window (`$SKILL_BENCH_PAUSE_AT`) new calls wait for the reset, and a call the limit
 rejected waits and re-issues rather than recording an ERROR cell. A long run can therefore sit
 idle for hours; that is the policy working, not a hang — the pause and resume times print to
@@ -43,7 +43,7 @@ stderr.
 ## Scoring
 
 Each cell scores the fraction of its expectations met — after the grade-then-prosecute min rule on
-the verdict path; a `/bench skill` cell carries a single grade (see [judging.md](judging.md)).
+the verdict path; a `bench_skill.py` cell carries a single grade (see [judging.md](judging.md)).
 Fraction-met is arity-generic: the fixed four-expectation decision rubric and variable-length
 skill-eval rubrics both work.
 

@@ -60,7 +60,7 @@ def t95(df):
 
 def fraction_met(met):
     """Arity-generic: fraction of this cell's expectations met. Works for the fixed 4-expectation
-    decision rubric AND variable-length skill-eval rubrics (/bench-skill)."""
+    decision rubric AND variable-length skill-eval rubrics (bench_skill.py)."""
     return (sum(1 for v in met.values() if v) / len(met)) if met else 0.0
 
 

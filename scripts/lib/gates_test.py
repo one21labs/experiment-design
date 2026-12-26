@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The gates a test passes before it spends anything. Pure functions, no network."""
 import json
+import re
 import sys
 import unittest
 from pathlib import Path
@@ -121,6 +122,32 @@ class Gates(unittest.TestCase):
         for bad in ([], 3, "words", [1]):
             r = g.check({k: bad for k in ("goal", "known", "pilot", "usage", "review")}, 200, 100)
             self.assertEqual(names(r), ["Clear?", "Known?", "Works?", "Worth it?"], bad)
+
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+class TheTextsAgree(unittest.TestCase):
+    def test_the_example_to_copy_passes_every_gate(self):
+        text = (ROOT / "skills/compare/references/files.md").read_text(encoding="utf-8")
+        example = json.loads(re.search(r"```json\n(.*?)```", text, re.S)[1])
+        r = g.check(example, 480, 1056, minutes=168)  # its 160 items, 3 versions, 2 judges and 63 seconds an item
+        self.assertEqual((r["refused"], r["tier"]), ([], "large"))
+
+    def test_nothing_points_to_the_old_name(self):
+        old = "skills/" + "bench"
+        wrong = [str(f.relative_to(ROOT)) for f in ROOT.rglob("*") if f.suffix in (".md", ".py", ".json", ".mjs", ".yml") and f.is_file()
+                 and not {".git", "evidence"} & set(f.relative_to(ROOT).parts)
+                 and re.search(old + r"\b|run_eval\.py", f.read_text(encoding="utf-8")) and f.name != "gates_test.py"]
+        self.assertEqual(wrong, [])
+
+    def test_every_script_and_file_the_skills_name_is_there(self):
+        for skill in (ROOT / "skills").glob("*/SKILL.md"):
+            text = skill.read_text(encoding="utf-8")
+            for name in re.findall(r"CLAUDE_PLUGIN_ROOT\}/(scripts/[\w.]+)", text):
+                self.assertTrue((ROOT / name).is_file(), name)
+            for link in re.findall(r"\]\(([^)#]+)", text):
+                self.assertTrue((skill.parent / link).is_file(), link)
 
 
 if __name__ == "__main__":

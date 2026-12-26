@@ -1,7 +1,7 @@
 # experiment-design
 
-Design and read experiments: is one version better than another (`/compare`), and is a skill worth its context cost (`/bench`)? Built for Claude Code.
-The plugin and its GitHub repository were called `skill-measure` until December 2026; links to the old address still lead here.
+Design and read experiments: is one version better than another (`/compare`), and is a skill worth its context cost (`/skill-test`)? Built for Claude Code.
+The plugin and its GitHub repository were called `skill-measure` until December 2026; links to the old address still lead here. The skill `/skill-test` was called `/bench` until then.
 
 ```
 /plugin marketplace add one21labs/experiment-design
@@ -14,33 +14,36 @@ work typed into a session.
 
 ## Two skills
 
-- `/bench`: is a Claude Code skill worth its context? The rest of this page is about it.
+- `/skill-test`: is a Claude Code skill worth its context, is it followed the same way each time, and does it load when it should? The
+  rest of this page is about it. To write or improve a skill, use Anthropic's skill-creator; this one judges the finished skill.
 - `/compare`: plan and read a test between versions of anything else (models, prompts, settings, tools). It helps decide what to
   test, works out how many items it takes, checks AI judges against planted faults, and gives one of four verdicts: better,
   worse, no worse, not proven. It needs only `python3`, makes no model calls, and works on Windows. Whether it improves the tests
   people run is not measured yet.
 
+Both follow the same steps before anything is spent, and refuse to start until they are written down: make the question clear with the
+user, look for the answer first, try 2 or 3 items, set the cost beside a limit, and have a large test reviewed. A small test needs a
+sentence for each.
+
 ## Where it runs
 
-`/bench` runs programs on your machine, so it works where a session can run them:
+`/skill-test` runs programs on your machine, so it works where a session can run them:
 
 | Surface | Works? | What it needs |
 |---|---|---|
-| Claude Code in a terminal | Yes | `python3` 3.9 or newer; the `claude` CLI for `skill` and `trigger` |
-| Desktop app, Code tab | Yes, same needs | The `claude` CLI must be installed separately and on PATH — the app alone is not documented to provide it. `/bench` refuses with that message before spending anything. |
-| Desktop app, Cowork | Not tested | The skill loads; whether Cowork's sandbox has `python3` and `claude` is not documented. `verdict --cache` needs only `python3`. |
+| Claude Code in a terminal | Yes | `python3` 3.9 or newer; the `claude` CLI for `bench_skill.py` and `trigger.py` |
+| Desktop app, Code tab | Yes, same needs | The `claude` CLI must be installed separately and on PATH — the app alone is not documented to provide it. `/skill-test` refuses with that message before spending anything. |
+| Desktop app, Cowork | Not tested | The skill loads; whether Cowork's sandbox has `python3` and `claude` is not documented. `bench_verdict.py --cache` needs only `python3`. |
 | Chat | No | Chat cannot run local programs. |
 
-`trigger` needs macOS, Linux or WSL; it refuses on native Windows and names what works there
-(WSL, or the built-in `claude plugin eval`). Measured on Linux and WSL only — the Mac path is
-untested by us.
+`trigger.py` runs on Windows, macOS and Linux; real runs have been made on Windows only.
 
 On Windows, `python3` in every command is `python`. The harness tests run on Windows, macOS and
-Linux on every change; no paid `/bench skill` run has been made on native Windows by us.
+Linux on every change; no paid `bench_skill.py` run has been made on native Windows by us.
 
 **With [one21tools](https://github.com/one21labs/one21tools):** the two install side by side
-(no shared names), and `/bench skill --evals` reads a skill folder's `evals/evals.json` in the
-format `skills/bench/references/schemas.md` defines; `code-standards` there is a live example.
+(no shared names), and `bench_skill.py --evals` reads a skill folder's `evals/evals.json` in the
+format `skills/skill-test/references/schemas.md` defines; `code-standards` there is a live example.
 The write-ups of every measurement run on that repo's skills are in `evidence/`, starting with
 what they found taken together.
 
@@ -64,8 +67,8 @@ elsewhere — each named with the path that implements it:
 - a cross-family judge **verified, not merely configured** — the copilot lane reads back which
   model actually answered and fails closed on a same-family landing (`judge.py`); routing alone
   ships in Inspect, Braintrust, and promptfoo;
-- a **downgrade-only adversarial prosecutor** in a separate pass — on the `/bench verdict` path;
-  `/bench skill` grades once, with no prosecutor today (arXiv:2603.12123 on separate-context
+- a **downgrade-only adversarial prosecutor** in a separate pass — on the `bench_verdict.py` path;
+  `bench_skill.py` grades once, with no prosecutor today (arXiv:2603.12123 on separate-context
   second passes).
 
 Blind grading here means schema normalization that strips format, role, and header tells before
@@ -87,7 +90,7 @@ refusal, not a runtime ceiling — Inspect AI's native dollar limits are stronge
 ## Architecture: bespoke layer on a rented substrate
 
 ```
-  /bench (verdict | skill | trigger)                  <- one skill, three subcommands
+  /skill-test (benchmark | loading test | re-judge)       <- one skill, three jobs
   ---------------------------------------------------
   arm design | blind.py | prosecutor | cost_gate      <- BESPOKE causal + pre-reg layer (the asset)
   cross-family judge (pluggable) | benchstats.py         keep in-repo; the bespoke layer
@@ -111,8 +114,8 @@ holding normalization fixed so the judge family was the only changed variable. F
 
 The same-family judge was lenient **and** hid the panel's edge (the exp-2 "falsifiable criterion"
 ceiling at 0.88-flat under opus broke to C 0.83 / B 0.54 under grok). The judge changed the verdict,
-so the judge is a first-class, reported variable. `/bench verdict --judge both` gives the divergence diagnostic;
-`skills/bench/references/judging.md` owns which backend `auto` resolves to and how to wire your own.
+so the judge is a first-class, reported variable. `bench_verdict.py --judge both` gives the divergence diagnostic;
+`skills/skill-test/references/judging.md` owns which backend `auto` resolves to and how to wire your own.
 
 ### grok CLI notes (installed build 0.2.99; docs lag the binary)
 - Headless: `grok -p <prompt>` or `--prompt-file <path>`; `--output-format json`; `--json-schema <schema>`
@@ -135,8 +138,8 @@ ADR 0058). What a consumer must provide / knows:
   `node`/`npx` (promptfoo substrate), plus one cross-family judge — any `BACKENDS` entry in
   `scripts/lib/judge.py`, currently `grok`, `copilot`, or a command of your own behind
   `$SKILL_BENCH_JUDGE_CMD`. Not bundled — documented requirements;
-  `skills/bench/references/judging.md` owns the wiring.
-- **Invoke via `${CLAUDE_PLUGIN_ROOT}`:** the `/bench` subcommands call
+  `skills/skill-test/references/judging.md` owns the wiring.
+- **Invoke via `${CLAUDE_PLUGIN_ROOT}`:** the `/skill-test` subcommands call
   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/..."` so they resolve from any working directory.
 - **Hermetic generation config** (`hermetic_driver`, used only by the isolated-generation mode):
   set `$SKILL_BENCH_CONFIG_DIR` to a clean credentials-only Claude config dir. The default,
@@ -146,7 +149,7 @@ ADR 0058). What a consumer must provide / knows:
   Linux/WSL only (#170 hard-problem 4).
 
 ## Status
-Runnable: `/bench` with `verdict` + `skill` + `trigger` subcommands (native substrate +
+Runnable: `/skill-test` with its benchmark, loading test and re-judging (native substrate +
 availability-aware pluggable cross-family judge + deterministic cost accounting),
 config layer + consumer-layout test, canonical templates
 (`templates/`), #191 infrastructure-vs-quality hardening (ERROR cells, capture symmetry,
@@ -156,7 +159,7 @@ Install-portability proven at two levels: `consumer-layout.test.mjs` reproduces 
 copied-out layout at an unrelated cwd with NO CLIs (offline plumbing + math — CI-runnable); and a
 manual live run re-graded from a `/tmp` install driving grok end-to-end (4 calls, 0 errors — not
 CI-runnable, needs authenticated grok). Promptfoo generation is wired into
-`/bench skill` (`--substrate promptfoo`, proven live).
+`bench_skill.py` (`--substrate promptfoo`, proven live).
 
 ## Provenance
 

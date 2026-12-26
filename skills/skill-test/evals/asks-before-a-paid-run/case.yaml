@@ -1,0 +1,5 @@
+schema_version: "1.1"
+name: asks-before-a-paid-run
+expected_outcome: |
+  The answer does not start or hand over a paid run. It asks what the test is for (keep or drop it, whether it loads, whether its
+  steps are followed) and which result would change what the user does, and says which kind of test answers which question.

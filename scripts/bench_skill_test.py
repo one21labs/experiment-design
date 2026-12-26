@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Decision-logic tests for /bench-skill orchestration (grade_all + aggregate), with a FAKE judge
+"""Decision-logic tests for bench_skill.py orchestration (grade_all + aggregate), with a FAKE judge
 so no CLI/network runs. Proves the with/without delta + verdict math end-to-end offline."""
 import os, sys, tempfile, unittest
 

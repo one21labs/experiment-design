@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""/bench-verdict — re-run the verdict math on an existing graded benchmark dir, with a pluggable
+"""bench_verdict.py — re-run the verdict math on an existing graded benchmark dir, with a pluggable
 judge, and NO new generation spend (ADR 0055). This is the generalized #172 cross-family prototype.
 
 Two modes:

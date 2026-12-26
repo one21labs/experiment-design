@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Script-graded expectations for /bench skill: an executable check in place of the judge.
+"""Script-graded expectations for bench_skill.py: an executable check in place of the judge.
 
 An expectation written as {"text": ..., "check": [argv...]} is met when its check exits 0 and not
 met when it exits 1. The check reads the arm's reply on stdin and finds it again at
@@ -10,7 +10,7 @@ and the parent session detached, and the dir is deleted after. Nothing more is i
 that runs model-written code owns any deeper sandbox (wrap it in docker, say). Any other exit, a
 timeout, or a check that will not launch is a CheckError: the cell is recorded and excluded, never
 scored as not met, the same rule the judge's failures follow. An executable check has no family
-bias at all (skills/bench/references/empirical-evals.md, "Mechanize first").
+bias at all (skills/skill-test/references/empirical-evals.md, "Mechanize first").
 """
 import io, os, shutil, subprocess, tempfile
 from hermetic_driver import detached_env

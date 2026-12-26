@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""/bench-skill — paired with/without value benchmark for a skill, cross-family judged (ADR 0055).
+"""bench_skill.py — paired with/without value benchmark for a skill, cross-family judged (ADR 0055).
 
 Generate each eval task under two arms (skill-loaded vs bare) via the rented substrate, grade each
 output against pre-registered expectations with the cross-family judge, and report the with-without
@@ -12,7 +12,7 @@ where the task text is appended as the final CLI arg. Substrate + judge are inje
 orchestration core (grade_all/aggregate) is unit-testable offline (see bench_skill_test.py).
 
 Prints a cost estimate and refuses to spend without --yes (the refusal ADR 0016 made the
-condition for /bench being model-invocable at all).
+condition for /skill-test being model-invocable at all).
 """
 import argparse, json, ntpath, os, re, shutil, sys
 from collections import defaultdict

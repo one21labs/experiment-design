@@ -24,21 +24,21 @@ Complementary, not alternatives:
 | Layer | Owner | Answers |
 |-------|-------|---------|
 | Pressure testing | eval authoring (below; method from obra/superpowers) | Can the agent rationalize its way around the skill under pressure? |
-| Paired benchmark | `/bench skill` (native), or Anthropic skill-creator's harness (delegated — ADR 0013) | Does the skill measurably beat the no-skill baseline? |
+| Paired benchmark | `bench_skill.py` (native), or Anthropic skill-creator's harness (delegated — ADR 0013) | Does the skill measurably beat the no-skill baseline? |
 | Cost verdict | the experiment-design plugin's `scripts/eval_verdict.py` | Does the delta justify the skill's chars? |
 
-Execution runs natively (`/bench skill`) or DELEGATED to skill-creator's benchmark mode (paired
+Execution runs natively (`bench_skill.py`) or DELEGATED to skill-creator's benchmark mode (paired
 arms, graded assertions, token/time stats). Either way experiment-design adds what upstream lacks:
 the cost-per-benefit verdict with a confidence interval.
 
-`/bench skill` takes its own eval list (`[{id, task, expectations[]}]`) or the `evals/evals.json`
+`bench_skill.py` takes its own eval list (`[{id, task, expectations[]}]`) or the `evals/evals.json`
 below as it is (`prompt` is the task), and prints its own KEEP/CUT (SKILL.md); the running and
 verdict steps below are the skill-creator route.
 
 ## Setup
 
 skill-creator route: install it from `anthropics/skills` on GitHub (not bundled with Claude Code, not
-shipped here). Without it, use `/bench skill`.
+shipped here). Without it, use `bench_skill.py`.
 
 ## Authoring evals
 
@@ -108,7 +108,7 @@ bias, family blind spots, and judge noise. Mitigation stack, in priority order:
    the failure input, run a linter for dead code, grep for the banned pattern — grade from
    observed behavior. The model judges only what cannot execute. An executable check has no
    family bias at all; eval authors write assertions to be executable wherever possible.
-   In `/bench skill`, write one as `{"text": ..., "check": [absolute argv]}`: the check reads
+   In `bench_skill.py`, write one as `{"text": ..., "check": [absolute argv]}`: the check reads
    the arm's reply on stdin (and at `$BENCH_OUTPUT_FILE`), exit 0 = met, 1 = not met, anything
    else or a timeout = an excluded error cell. The reply arrives as UTF-8 bytes with its line
    ends unchanged, on every system: a Python check is run with `PYTHONUTF8=1` so `open()` and
@@ -193,7 +193,7 @@ Which content within an always-loaded skill or CLAUDE.md earns its place:
 
 - **Triggering is out of scope here** — the paired benchmark injects the skill, so it cannot
   measure whether the description ACTIVATES; use the triggering tests in
-  evaluation-patterns.md (dev-skills plugin) and the vendored trigger runner
-  ([description-ablation.md](description-ablation.md), ADR 0033).
+  evaluation-patterns.md (dev-skills plugin) and the loading test
+  ([description-ablation.md](description-ablation.md)).
 - **Deltas are model- and eval-relative** — re-benchmark before comparing verdicts across
   model generations; record the executor model (benchmark.json metadata carries it).
