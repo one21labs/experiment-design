@@ -36,14 +36,31 @@ either pay for the right size or do not run it.
 - Set, before any result: the smallest gain worth having, the largest loss you would accept, and how many more *bad* results
   (confident errors, crashes) are allowed. A new version can win on good answers and still be unacceptable.
 - "Is the cheap one good enough?" is a `no worse` claim with a margin. "No significant difference" never proves it.
-- Several options and no favourite: screen them on the tuning items, then take one or two to the held-out test.
 
 ## 2. Look for the answer first
 
 - Search earlier results of your own, then published work. Write down where you looked, what it says and what is still open.
 - The answer is there and fits your case: use it, and do not run the test. Part of it is there: test only the open part.
 
-## 3. Choose the items, size the test, try a few
+## 3. Choose the design and the items, size the test, try a few
+
+**The design follows from the question; do not ask the user to pick one.** With one change, or old against new, it is a plain
+comparison. With more than two things in play, write what you know into `situation.json` and run
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/screen.py" choose situation.json`: it sizes each design that fits and names the cheapest that can
+settle the question. Tell the user the choice in one line, with its reason, its cost and the next best; they may overrule it. Choose before any
+result is seen, and keep to it.
+
+| In play | What it weighs |
+|---|---|
+| Several changes, "do we ship the lot?" | Everything on against today: one comparison |
+| Several changes, "which ones matter?" | One at a time, or all together in opposite mixes (DoE), then a final test |
+| Several options for one thing | All against today, or a small round that keeps the best, then a final test |
+| Nothing fits the limit | No test, and what would have to change |
+
+Testing changes together is cheaper when few of them help, and can cost more when most do; so give `helpful` when there is a reason to
+expect one or the other. For the combined test, `screen.py sheet` deals the mixes and `screen.py read` says what each change does (HELPS, HURTS, NOT
+SHOWN) and which to take forward. It only picks: the proof is the final test on new items, with `plan` and `read` as below. A change's
+effect there is its average over the others, so two that need each other, or cancel each other, can mislead it.
 
 - **What was used to choose or tune a version cannot also judge it.** Take the final test's items from other groups
   (documents, repos, customers), not only other questions from the same ones.
@@ -84,9 +101,6 @@ either pay for the right size or do not run it.
   it looks good can.
 - Take times on a small quiet part; the rest of the items may run beside other work.
 - Sort misses by cause from what was recorded, before running anything to find causes.
-
-**Several factors at once** (a factorial design) pays when runs are cheap and scored by program, such as search settings over
-hundreds of queries. With graded answers, proving that two factors work together takes about four times the items.
 
 ## 5. Run and judge
 

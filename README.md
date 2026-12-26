@@ -17,7 +17,8 @@ work typed into a session.
 - `/skill-test`: is a Claude Code skill worth its context, is it followed the same way each time, and does it load when it should? The
   rest of this page is about it. To write or improve a skill, use Anthropic's skill-creator; this one judges the finished skill.
 - `/compare`: plan and read a test between versions of anything else (models, prompts, settings, tools). It helps decide what to
-  test, works out how many items it takes, checks AI judges against planted faults, and gives one of four verdicts: better,
+  test, picks the cheapest design that can settle the question (also for several options or several changes at
+  once), works out how many items it takes, checks AI judges against planted faults, and gives one of four verdicts: better,
   worse, no worse, not proven. It needs only `python3`, makes no model calls, and works on Windows. Whether it improves the tests
   people run is not measured yet.
 

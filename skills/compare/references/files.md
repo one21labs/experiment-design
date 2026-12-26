@@ -55,6 +55,23 @@ The steps before a run. `plan` ends NOT READY while one is missing; `read` does 
 
 `skill-test` takes the same five fields in a design of its own, with `question`, `if_keep` and `if_cut` in place of the comparisons.
 
+## More than two things: situation.json, and the design of a combined test
+
+```json
+{"changes": ["model", "prompt", "search"], "question": "which", "smallest_useful": 0.15, "differ": 0.30, "good_now": 0.60,
+ "helpful": "few", "items_available": 400, "per_answer": 5000, "limit": 4000000}
+```
+
+- `changes`: 1 to 8 things that can each be on or off, or `options`: 2 to 20 replacements for one thing. `clash`: true when the changes cannot all be
+  on together.
+- `question`: "whether" (ship them all?) or "which" (find the ones that help).
+- `smallest_useful` is the gain of one change worth having. `differ` and `good_now` (the share that is good today) are guessed when left out, and the
+  answer says so. `helpful` ("few", "half", "most") only when there is a reason to expect it.
+
+A combined test has a design of its own, for `screen.py sheet` and `read`: `question`, `grades`, `good`, `judges`, `sets`, `groups`, `differ` and
+`smallest_useful` as above, `changes` (2 to 8), `items`, and the steps before a run (`goal`, `known`, `pilot`, `usage`, `review`). `sheet` adds the hash
+of the run list to it; commit both. In its grades.jsonl the `version` is the mix as the sheet writes it: "101" is the first and third change on.
+
 ## grades.jsonl: one line for each item, version and judge
 
 ```json
