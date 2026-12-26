@@ -114,6 +114,9 @@ bias, family blind spots, and judge noise. Mitigation stack, in priority order:
    ends unchanged, on every system: a Python check is run with `PYTHONUTF8=1` so `open()` and
    `sys.stdin` read it correctly; a check in any other language must decode UTF-8 itself (a
    check that crashes on a curly quote exits 1 in most languages, which reads as "not met").
+   An uncaught Python exception other than `AssertionError` is still scored "not met", because
+   parsing the reply is often the check itself, but the report names it under
+   `checks_that_crashed`, so a broken check can be told from a bad reply.
    The judge grades only the other expectations
    and is not called when none remain. Checks run in an empty temp dir with a timeout and
    nothing more, so a check that runs model-written code brings its own sandbox (docker, say).

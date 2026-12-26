@@ -433,10 +433,11 @@ class TestMissingPrograms(unittest.TestCase):
     def test_only_an_uninstalled_program_is_reported(self):
         arms = [{"name": "with", "cmd": ["env", "A=1", "claude", "-p"]},
                 {"name": "without", "cmd": ["grok", "-p"]}]
-        got = bs.missing_programs(arms, which=lambda p: "/bin/x" if p == "grok" else None)
+        got = bs.missing_programs(arms, which=lambda p: "/bin/x" if p == "grok" else None,
+                                  platform="linux")
         self.assertEqual(len(got), 1)
         self.assertIn("--with-cmd: claude is not installed", got[0])
-        self.assertEqual(bs.missing_programs(arms, which=lambda p: "/bin/x"), [])
+        self.assertEqual(bs.missing_programs(arms, which=lambda p: "/bin/x", platform="linux"), [])
 
     def test_a_batch_file_program_is_refused_on_windows_only(self):
         # An npm-installed CLI is a .cmd shim on Windows. By bare name it fails to launch
@@ -633,6 +634,124 @@ class TestLockdown(unittest.TestCase):
         self.assertEqual(bs.config_dir_of(["env", "A=1", "CLAUDE_CONFIG_DIR=/c", "claude"], {}), "/c")
         self.assertIsNone(bs.config_dir_of(["env", "claude", "CLAUDE_CONFIG_DIR=/c"], {}))
         self.assertEqual(bs.config_dir_of(["claude"], {"CLAUDE_CONFIG_DIR": "/e"}), "/e")
+
+
+class TestOutsideReview(unittest.TestCase):
+    """Outside review, December 2026: what is knowable beforehand is refused before any spend."""
+
+    def _cli(self, evals, arm=None, *more, **kw):
+        import json, subprocess
+        with tempfile.TemporaryDirectory() as d:
+            ev = os.path.join(d, "evals.json")
+            with open(ev, "w", encoding="utf-8") as f:
+                json.dump(evals, f)
+            arm = json.dumps(arm or [sys.executable])
+            return subprocess.run([sys.executable, os.path.join(HERE, "bench_skill.py"), "--evals", ev,
+                                   "--with-cmd", arm, "--without-cmd", arm, *more],
+                                  capture_output=True, text=True, cwd=d, **kw)
+
+    def _refused(self, r, *parts):
+        self.assertNotEqual(r.returncode, 0)
+        self.assertNotIn("[cost]", r.stderr)
+        for p in parts:
+            self.assertIn(p, r.stderr)
+
+    def test_two_evals_with_one_id_are_refused(self):
+        # The second eval's expectations were used to grade the first one's replies.
+        for ids in ((7, 7), (7, "7")):
+            r = self._cli([{"id": i, "task": t, "expectations": ["e"]} for i, t in zip(ids, "AB")])
+            self._refused(r, "id 7", "eval #2")
+
+    def test_a_check_that_cannot_start_is_refused(self):
+        gone = "C:\\no\\such\\check.exe" if os.name == "nt" else "/no/such/check"
+        for prog in (gone, "no-such-check-xyz", ""):
+            r = self._cli([{"id": "t1", "task": "x", "expectations": [{"text": "a", "check": [prog]}]}])
+            self._refused(r, "eval t1", "check")
+
+    def test_text_no_program_can_be_given_is_refused(self):
+        for task in ("A\0B", "bad \ud800"):
+            self._refused(self._cli([{"id": "t1", "task": task, "expectations": ["e"]}]), "t1")
+        self._refused(self._cli(EVALS, [sys.executable, "a\0"]), "--with-cmd")
+        self._refused(self._cli([{"id": "t1", "task": "x", "expectations": [
+            {"text": "a", "check": [sys.executable, "a\0"]}]}]), "t1")
+
+    def test_only_a_program_windows_can_start_passes(self):
+        def got(name, path, **more):
+            found = dict(more, **{name: path})
+            return bs.missing_programs([{"name": "with", "cmd": [name]}],
+                                       which=lambda p: found.get(p.replace(".exe", "_exe")
+                                                                 if p.endswith(".exe") else p),
+                                       platform="win32")
+        for name, path in (("worker", "C:\\b\\worker.com"), ("C:\\b\\a.ps1", "C:\\b\\a.ps1"),
+                           ("C:\\b\\a.js", "C:\\b\\a.js"), ("tool", "C:\\b\\tool.vbs")):
+            with self.subTest(name):
+                lines = got(name, path)
+                self.assertEqual(len(lines), 1)
+                self.assertIn(".exe", lines[0])
+                self.assertIn(path, lines[0])
+        self.assertEqual(got("worker.com", "C:\\b\\worker.com"), [])
+        self.assertEqual(got("w", "C:\\b\\w.js", w_exe="C:\\c\\w.exe"), [])
+        self.assertEqual(bs.missing_programs([{"name": "with", "cmd": ["a.js"]}],
+                                             which=lambda p: "/b/a.js", platform="linux"), [])
+
+    def test_a_relative_value_of_a_path_flag_is_refused_even_when_nothing_is_there(self):
+        rel = bs.relative_path_args
+        self.assertEqual(rel(["claude", "--append-system-prompt-file", "missing.md"]), ["missing.md"])
+        self.assertEqual(rel(["claude", "--plugin-dir=missing"]), ["--plugin-dir=missing"])
+        # no path: inline JSON, the next flag, a file the program writes in its own directory
+        self.assertEqual(rel(["claude", "--settings", '{"a": 1}', "--add-dir", "-p"]), [])
+        self.assertEqual(rel(["claude", "--strict-mcp-config", "x", "--output-file", "o.txt"]), [])
+
+    def test_windows_paths_without_a_drive_or_a_root_are_refused_under_every_python(self):
+        # os.path.isabs(r"\cfg.json") is True up to Python 3.12 and False from 3.13.
+        if os.sep != "\\":
+            self.assertEqual(bs.relative_path_args(["claude", "--add", "C:skills"]), [])
+            return
+        cwd = os.getcwd()
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "skills"))
+            os.chdir(d)
+            try:
+                drive, rest = os.path.splitdrive(os.path.join(os.getcwd(), "skills"))
+                for v in (drive + "skills", rest):
+                    self.assertTrue(os.path.exists(v), v)
+                    self.assertEqual(bs.relative_path_args(["claude", "--add", v]), [v])
+                    self.assertEqual(bs.relative_path_args(["claude", "--add=" + v]), ["--add=" + v])
+                self.assertEqual(bs.relative_path_args(["claude", "--add", drive + rest]), [])
+                self.assertEqual(bs.relative_path_args([rest]), [rest])
+            finally:
+                os.chdir(cwd)
+
+    def test_the_config_dir_is_read_past_envs_own_flags(self):
+        cfg = bs.config_dir_of
+        self.assertEqual(cfg(["/usr/bin/env", "-i", "CLAUDE_CONFIG_DIR=/o", "claude"],
+                             {"CLAUDE_CONFIG_DIR": "/clean"}), "/o")
+        for flags in (["-i"], ["-u", "CLAUDE_CONFIG_DIR"], ["--unset=CLAUDE_CONFIG_DIR"]):
+            self.assertIsNone(cfg(["env", *flags, "claude"], {"CLAUDE_CONFIG_DIR": "/clean"}), flags)
+        self.assertEqual(cfg(["env", "-u", "X", "claude"], {"CLAUDE_CONFIG_DIR": "/c"}), "/c")
+
+    def test_promptfoo_is_refused_on_native_windows(self):
+        r = self._cli(EVALS, None, "--substrate", "promptfoo")
+        if os.name == "nt":
+            self._refused(r, "promptfoo", "WSL")
+        else:
+            self.assertIn("[cost]", r.stderr)
+
+    def test_a_temp_dir_below_a_claude_md_is_refused(self):
+        with tempfile.TemporaryDirectory() as proj:
+            open(os.path.join(proj, "CLAUDE.md"), "w").close()
+            tmp = os.path.join(proj, "tmp")
+            os.makedirs(tmp)
+            r = self._cli(EVALS, env=dict(os.environ, TMPDIR=tmp, TEMP=tmp, TMP=tmp))
+            self._refused(r, "CLAUDE.md")
+
+    def test_a_check_that_died_with_exit_1_is_named_in_the_report(self):
+        import json
+        check = {"text": "a", "check": [sys.executable, "-c", "raise RuntimeError('broken')"]}
+        r = self._cli([{"id": "t1", "task": "x", "expectations": [check]}],
+                      [sys.executable, "-c", "print('hi')"], "--reps", "1", "--yes")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("RuntimeError: broken", str(json.loads(r.stdout).get("checks_that_crashed")))
 
 
 if __name__ == "__main__":

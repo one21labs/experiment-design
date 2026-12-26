@@ -26,8 +26,10 @@ Adding a family is a registry entry, not a new branch in the resolver — see BA
 import contextlib, getpass, json, os, re, shutil, subprocess, tempfile
 import costing
 import outside_call
+import proc
 import usage_guard
-from hermetic_driver import build_env, neutral_cwd
+from hermetic_driver import build_env, instructions_above, neutral_cwd
+from usage_guard import text_of
 
 # Pure-text sandbox = an ALLOW-list with one harmless tool. A deny list alone did not hold
 # (planted-file probe, 29-Jul-2026). The allow-list leaves grok's two tools for the user's
@@ -44,12 +46,23 @@ GROK_TOOLS = GROK_SANDBOX[1]
 # inflated met-rate as if it were independent.
 GENERATOR_FAMILY = "anthropic"
 
-# Every judge pipe and the prompt file are UTF-8, never the platform encoding: on Windows that is
+# Every judge pipe and the prompt file carry UTF-8 bytes, never text mode: on Windows that is
 # cp1252, where a reply holding a right curly quote killed the reader thread (empty stdout, every
-# cell "not JSON") and a prompt holding an arrow raised UnicodeEncodeError out of grade(). Bytes
-# that are not UTF-8 become U+FFFD, so a bad reply is a JudgeError (or one odd character in a
-# `why`) and never a UnicodeError that escapes the caller's per-cell handler.
-PIPES = {"text": True, "encoding": "utf-8", "errors": "replace"}
+# cell "not JSON"), a prompt holding an arrow raised UnicodeEncodeError out of grade(), and each
+# "\n" of the reply under test reached the judge as "\r\n". What goes IN is exact or refused
+# (utf8_or_refuse). What comes OUT is only a verdict: bytes that are not UTF-8 become U+FFFD
+# (text_of), so a bad reply is a JudgeError or one odd character in a `why`.
+
+
+def utf8_or_refuse(prompt):
+    """The prompt's UTF-8 bytes; JudgeError when it has none (a lone surrogate, usually a reply
+    cut in half inside its JSON envelope). Sent as "?" the judge would grade another reply."""
+    try:
+        return prompt.encode("utf-8")
+    except UnicodeEncodeError as e:
+        raise JudgeError(f"judge not run: the text to grade holds a character with no UTF-8 form "
+                         f"({e.reason}, character {e.start})")
+
 
 # An id this table cannot place is 'unknown', which the callers refuse.
 # Open-weight families are listed so a local model wired through `command` can be placed; `llama`
@@ -74,17 +87,21 @@ def parse_copilot_jsonl(stdout):
     """Pure: copilot's JSONL event stream -> (answer_text, model_id). The model id is only in the
     event stream (`auto` resolution or the model call), which is why this backend pays for JSONL
     instead of using the cleaner `-s`."""
-    model, chunks = None, []
-    for line in stdout.splitlines():
+    model, answered, chunks = None, None, []
+    for line in stdout.split("\n"):  # not splitlines(): see usage_guard.parse_stream
         line = line.strip()
         if not line.startswith("{"):
             continue
         try:
             ev = json.loads(line)
-        except ValueError:
+        except (ValueError, RecursionError):
             continue
-        d = ev.get("data") or {}
-        if d.get("chosenModel"):
+        d = ev.get("data")
+        if not isinstance(d, dict):
+            continue
+        if ev.get("type") == "assistant.message" and isinstance(d.get("model"), str):
+            answered = d["model"]  # the answer names its own model: no other event outranks it
+        elif d.get("chosenModel"):
             model = d["chosenModel"]
         elif d.get("model") and not model:
             model = d["model"]
@@ -92,7 +109,7 @@ def parse_copilot_jsonl(stdout):
             chunks.append(d["content"])
         elif ev.get("type") == "assistant.message_delta" and isinstance(d.get("delta"), str):
             chunks.append(d["delta"])
-    return "".join(chunks).strip(), model
+    return "".join(chunks).strip(), answered or model
 
 
 class JudgeError(RuntimeError):
@@ -130,7 +147,7 @@ def parse_reply(text, who):
             return json.loads(text or "")
         except ValueError:
             return json.loads(strip_json_fence(text or ""))
-    except ValueError as e:
+    except (ValueError, RecursionError) as e:
         raise JudgeError(f"{who} reply is not JSON ({e}): {(text or '')[-300:]!r}") from e
 
 
@@ -164,11 +181,17 @@ def work_folders():
 def nameless_folder():
     """A folder whose path names no user: grok can tell its model the path it works in."""
     try:
-        return outside_call.work_folder([getpass.getuser()], work_folders())
+        folder = outside_call.work_folder([getpass.getuser()], work_folders())
     except outside_call.Refused:
         raise JudgeUnreachable("every folder grok could work in names this computer's user, and grok "
                                "tells its model that path; nothing was sent. Set $GROK_JUDGE_WORKDIR "
                                "to an existing folder whose path holds no user name")
+    found = instructions_above(folder)
+    if found:
+        raise JudgeUnreachable(f"grok would work in {folder}, below {found}, whose instructions could "
+                               f"reach the judge; nothing was sent. Set $GROK_JUDGE_WORKDIR to a "
+                               f"folder with no CLAUDE.md above it")
+    return folder
 
 
 @contextlib.contextmanager
@@ -197,9 +220,13 @@ class GrokJudge(_CostTracking):
         self._init_usage()
 
     def grade(self, prompt, schema):
-        with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8",
-                                         errors="replace") as f:
-            f.write(prompt); pf = f.name
+        data = utf8_or_refuse(prompt)
+        try:
+            with tempfile.NamedTemporaryFile("wb", suffix=".txt", delete=False) as f:
+                pf = f.name
+                f.write(data)
+        except OSError as e:
+            raise JudgeError(f"grok not run: the prompt file could not be written ({e})")
         try:
             try:
                 self.cwd = self.cwd or tempfile.TemporaryDirectory(prefix="grok-judge-",
@@ -208,8 +235,7 @@ class GrokJudge(_CostTracking):
                     r = subprocess.run(
                         [self.bin, "--prompt-file", pf,  # one-caller: allow (checked by grok_offer.py)
                          "--output-format", "json", "--json-schema", json.dumps(schema), *GROK_SANDBOX],
-                        capture_output=True, timeout=self.timeout, cwd=self.cwd.name, env=env,
-                        **PIPES)
+                        capture_output=True, timeout=self.timeout, cwd=self.cwd.name, env=env)
             except subprocess.TimeoutExpired:
                 # Contract consistency: timeout is a JudgeError like every other failure mode —
                 # a caller's per-cell handler must be able to catch ONE exception type (a raw
@@ -218,8 +244,10 @@ class GrokJudge(_CostTracking):
             except OSError as e:
                 raise JudgeUnreachable(f"grok did not launch: {e}")
             if r.returncode != 0:
-                raise JudgeUnreachable(f"grok exit {r.returncode}: {r.stderr[-300:]}")
-            env = parse_reply(r.stdout, "grok")
+                raise JudgeUnreachable(f"grok exit {r.returncode}: {text_of(r.stderr)[-300:]}")
+            env = parse_reply(text_of(r.stdout), "grok")
+            if not isinstance(env, dict):
+                raise JudgeError(f"grok returned no envelope: {str(env)[:200]}")
             self._record(env)
             served = sorted((env.get("modelUsage") or {}).keys())
             fams = {family_of(m) for m in served}
@@ -234,7 +262,10 @@ class GrokJudge(_CostTracking):
                 raise JudgeError("grok returned no structuredOutput")
             return so
         finally:
-            os.unlink(pf)
+            try:
+                os.unlink(pf)
+            except OSError:  # already gone, or held by a virus scanner: not the grade's problem
+                pass
 
 
 class ClaudeJudge(_CostTracking):
@@ -275,8 +306,8 @@ class ClaudeJudge(_CostTracking):
             env = usage_guard.guarded_run(
                 [exe, "-p", "--output-format", "json", "--model", self.model, "--tools", "",
                  "--disable-slash-commands", "--strict-mcp-config", "--effort", self.effort],
-                timeout=self.timeout, error=JudgeUnreachable, input=p, cwd=self.cwd, env=call_env,
-                encoding=PIPES["encoding"], errors=PIPES["errors"])  # guarded_run passes text
+                timeout=self.timeout, error=JudgeUnreachable, input=utf8_or_refuse(p),
+                cwd=self.cwd, env=call_env)
         except OSError as e:
             raise JudgeUnreachable(f"claude did not launch: {e}")
         self._record(env)
@@ -315,18 +346,22 @@ class CopilotJudge(_CostTracking):
 
     def grade(self, prompt, schema):
         p = prompt + "\n\nReturn ONLY valid JSON matching this schema, no prose:\n" + json.dumps(schema)
+        utf8_or_refuse(p)
+        if "\0" in p:
+            raise JudgeError("judge not run: the text to grade holds a NUL character, which "
+                             "copilot's command line cannot carry. Use --judge grok")
         try:
             r = subprocess.run(
                 [self.bin, "-p", p, "--model", self.model, "--output-format", "json",
                  "--available-tools=sql", "--allow-all-tools"],
-                capture_output=True, timeout=self.timeout, **PIPES)
+                capture_output=True, timeout=self.timeout)
         except subprocess.TimeoutExpired:
             raise JudgeUnreachable(f"copilot timeout after {self.timeout}s")  # same contract as grok
         except OSError as e:
             raise JudgeUnreachable(f"copilot did not launch: {e}")
         if r.returncode != 0:
-            raise JudgeUnreachable(f"copilot exit {r.returncode}: {r.stderr[-300:]}")
-        text, model = parse_copilot_jsonl(r.stdout)
+            raise JudgeUnreachable(f"copilot exit {r.returncode}: {text_of(r.stderr)[-300:]}")
+        text, model = parse_copilot_jsonl(text_of(r.stdout))
         self.last_model = model
         fam = family_of(model)
         if fam == GENERATOR_FAMILY:
@@ -372,13 +407,14 @@ class CommandJudge(_CostTracking):
     def grade(self, prompt, schema):
         p = prompt + "\n\nReturn ONLY valid JSON matching this schema, no prose:\n" + json.dumps(schema)
         try:
-            r = subprocess.run(self.cmd, shell=True, input=p, capture_output=True,
-                               timeout=self.timeout, **PIPES)
+            r = proc.run(self.cmd, shell=True, input=utf8_or_refuse(p), timeout=self.timeout)
         except subprocess.TimeoutExpired:
             raise JudgeUnreachable(f"{self.cmd} timeout after {self.timeout}s")
+        except (OSError, ValueError) as e:
+            raise JudgeUnreachable(f"judge command did not launch: {e}")
         if r.returncode != 0:
-            raise JudgeUnreachable(f"judge command exit {r.returncode}: {r.stderr[-300:]}")
-        return parse_reply(r.stdout, "judge command")
+            raise JudgeUnreachable(f"judge command exit {r.returncode}: {text_of(r.stderr)[-300:]}")
+        return parse_reply(text_of(r.stdout), "judge command")
 
 
 class CachedJudge(_CostTracking):

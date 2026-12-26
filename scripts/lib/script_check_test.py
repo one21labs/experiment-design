@@ -109,16 +109,16 @@ class TestScriptCheck(unittest.TestCase):
 
     def test_runs_in_a_fresh_dir_that_is_removed_after(self):
         seen = []
-        orig = sc.subprocess.run
+        orig = sc.proc.run
 
         def spy(argv, **kw):
             seen.append(kw["cwd"])
             return orig(argv, **kw)
-        sc.subprocess.run = spy
+        sc.proc.run = spy
         try:
             self.assertTrue(sc.run_check(py(ONLY_OUTPUT_TXT), "x"))
         finally:
-            sc.subprocess.run = orig
+            sc.proc.run = orig
         self.assertFalse(os.path.exists(seen[0]))
 
     def test_any_other_outcome_is_an_error_never_not_met(self):
@@ -166,19 +166,19 @@ class TestScriptCheck(unittest.TestCase):
 
     def test_utf8_mode_the_caller_set_is_kept(self):
         seen = []
-        orig = sc.subprocess.run
+        orig = sc.proc.run
 
         def spy(argv, **kw):
             seen.append(kw["env"].get("PYTHONUTF8"))
             return orig(argv, **kw)
-        sc.subprocess.run = spy
+        sc.proc.run = spy
         try:
             with caller_utf8_mode("0"):
                 sc.run_check(py(HAS_ANSWER), "answer")
             with caller_utf8_mode(None):
                 sc.run_check(py(HAS_ANSWER), "answer")
         finally:
-            sc.subprocess.run = orig
+            sc.proc.run = orig
         self.assertEqual(seen, ["0", "1"], "the check's PYTHONUTF8 must be the caller's own "
                          "value when they set one, and '1' when they did not. Fix "
                          "script_check.run_check: env.setdefault('PYTHONUTF8', '1'), not an "
@@ -231,6 +231,45 @@ class TestScriptCheck(unittest.TestCase):
         self.assertEqual(sc.check_of({"text": "t", "check": ["c"]}), ["c"])
         self.assertEqual(sc.text_of("plain"), "plain")
         self.assertEqual(sc.text_of({"text": "t", "check": ["c"]}), "t")
+
+
+class TestCheckFailures(unittest.TestCase):
+    """Outside review, December 2026."""
+
+    def test_a_file_or_argument_problem_is_a_check_error_not_a_crash(self):
+        from unittest import mock
+        with mock.patch.object(sc.tempfile, "mkdtemp", side_effect=OSError(28, "disk full")):
+            with self.assertRaises(sc.CheckError):
+                sc.run_check(py(HAS_ANSWER), "x")
+        with mock.patch.object(sc, "open", side_effect=OSError(28, "disk full"), create=True):
+            with self.assertRaises(sc.CheckError):
+                sc.run_check(py(HAS_ANSWER), "x")
+        with self.assertRaises(sc.CheckError):
+            sc.run_check(py("pass\0"), "x")
+
+    def test_a_check_that_died_with_exit_1_is_scored_by_the_contract_and_reported(self):
+        # Python exits 1 on any uncaught exception. json.load on a reply that is not JSON is
+        # often the check itself, so the score stands; the report must show it to the reader.
+        crashes = []
+        self.assertIs(sc.run_check(py("raise RuntimeError('broken checker')"), "x",
+                                   crashes=crashes), False)
+        self.assertEqual(len(crashes), 1)
+        self.assertIn("RuntimeError: broken checker", crashes[0])
+        for quiet in ("import sys; sys.exit(1)", "assert False, 'not met'"):
+            crashes = []
+            self.assertIs(sc.run_check(py(quiet), "x", crashes=crashes), False)
+            self.assertEqual(crashes, [])
+
+    def test_a_timeout_is_kept_when_the_check_left_a_child_running(self):
+        # Windows: killing the check left its child holding the pipes, and the timeout was
+        # raised only when that child ended.
+        import time
+        start = time.monotonic()
+        with self.assertRaises(sc.CheckError):
+            sc.run_check(py("import subprocess, sys; "
+                            "subprocess.run([sys.executable, '-c', 'import time; time.sleep(12)'])"),
+                         "x", timeout=1.5)
+        self.assertLess(time.monotonic() - start, 9)
 
 
 if __name__ == "__main__":

@@ -88,6 +88,12 @@ class TestGrokHome(unittest.TestCase):
             with self.assertRaisesRegex(judge.JudgeUnreachable, "GROK_JUDGE_WORKDIR"):
                 judge.nameless_folder()
 
+    def test_a_folder_below_a_projects_instructions_is_refused(self):
+        with patch.object(judge.outside_call, "work_folder", return_value="/work"), \
+                patch.object(judge, "instructions_above", return_value="/CLAUDE.md"):
+            with self.assertRaisesRegex(judge.JudgeUnreachable, "CLAUDE.md.*GROK_JUDGE_WORKDIR"):
+                judge.nameless_folder()
+
 
 class TestTheCopy(unittest.TestCase):
     def test_nobody_edited_the_generated_files(self):

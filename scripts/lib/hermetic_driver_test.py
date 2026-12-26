@@ -131,7 +131,7 @@ class DoCall(unittest.TestCase):
         do_call("the prompt", "haiku", {}, ".", run=spy)
         for tool in CLAUDE_DENY_TOOLS:
             self.assertIn(tool, seen["cmd"])
-        self.assertEqual(seen["input"], "the prompt")
+        self.assertEqual(seen["input"], b"the prompt")
         self.assertIn("haiku", seen["cmd"])
 
     def test_deny_list_loads_from_the_single_txt_home(self):
@@ -294,6 +294,110 @@ class FreshCopyAndCapture(unittest.TestCase):
                 self.assertEqual(got[os.path.join("docs", "decision.md")], "the cell's artifact")
             finally:
                 shutil.rmtree(work, ignore_errors=True)
+
+
+def py_call(code, prompt):
+    """do_call over real pipes, with this Python running `code` as the CLI."""
+    import sys
+    real = subprocess.run
+    return do_call(prompt, "sonnet", dict(os.environ), ".",
+                   run=lambda cmd, **kw: real([sys.executable, "-c", code], **kw))
+
+
+class OutsideReview(unittest.TestCase):
+    """Outside review, December 2026."""
+
+    def test_a_failed_result_at_exit_zero_is_an_error_not_a_reply(self):
+        for env in ({"type": "result", "subtype": "error_during_execution", "is_error": True,
+                     "result": "FAILED", "total_cost_usd": 0.2},
+                    {"type": "result", "total_cost_usd": 0.2}, {"type": "result", "result": 3}):
+            call = do_call("p", "sonnet", {}, ".", run=fake_run(stdout=json.dumps(env)))
+            self.assertTrue(call["error"], env)
+            self.assertEqual(call["response"], "")
+            self.assertEqual(call["envelope"], env)  # it was billed: the cost stays on record
+        call = do_call("p", "sonnet", {}, ".",
+                       run=fake_run(stdout=json.dumps({"type": "result", "result": ""})))
+        self.assertIsNone(call["error"])             # an empty reply is a reply
+
+    def test_the_prompt_bytes_reach_the_cli_unchanged(self):
+        code = ("import sys, json; print(json.dumps({'type': 'result', "
+                "'result': sys.stdin.buffer.read().hex()}))")
+        call = py_call(code, "A\nB\r\nC\rD \u2192")
+        self.assertEqual(bytes.fromhex(call["response"]), "A\nB\r\nC\rD \u2192".encode("utf-8"))
+
+    def test_bytes_that_are_not_utf8_never_escape_as_an_exception(self):
+        ok = ("import sys; sys.stderr.buffer.write(b'\\xff'); "
+              "print('{\"type\":\"result\",\"result\":\"OK\"}')")
+        self.assertEqual(py_call(ok, "p")["response"], "OK")      # stderr is only ever quoted
+        bad = "import sys; sys.stdout.buffer.write(b'{\"type\":\"result\",\"result\":\"\\xff\"}')"
+        self.assertIn("UTF-8", py_call(bad, "p")["error"])
+        self.assertIn("UTF-8", py_call(ok, "lone \ud800")["error"])
+
+    def test_a_cli_that_does_not_start_is_an_error_record(self):
+        def gone(cmd, **kw):
+            raise FileNotFoundError("claude")
+        self.assertIn("did not launch", do_call("p", "sonnet", {}, ".", run=gone)["error"])
+
+    def test_the_cli_is_the_one_on_the_calls_own_path(self):
+        # Windows searches the PARENT's PATH for a bare name, so build_env's PATH was ignored.
+        import tempfile
+        seen = []
+
+        def run(cmd, **kw):
+            seen.append(cmd)
+            return SimpleNamespace(returncode=0, stdout=json.dumps(ENVELOPE), stderr="")
+        with tempfile.TemporaryDirectory() as d:
+            exe = os.path.join(d, "claude.exe" if os.name == "nt" else "claude")
+            open(exe, "w").close()
+            os.chmod(exe, 0o755)
+            do_call("p", "sonnet", {"PATH": d}, ".", run=run)
+            self.assertTrue(os.path.exists(seen[0][0]) and os.path.samefile(seen[0][0], exe),
+                            seen[0][0])
+
+    def test_a_temp_dir_below_project_instructions_is_refused(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as proj:
+            tmp = os.path.join(proj, "a", "tmp")
+            os.makedirs(tmp)
+            open(os.path.join(proj, "CLAUDE.md"), "w").close()
+            with unittest.mock.patch.object(tempfile, "tempdir", tmp):
+                with self.assertRaises(RuntimeError) as e:
+                    neutral_cwd("x")
+            self.assertIn("CLAUDE.md", str(e.exception))
+            self.assertIn("TMPDIR", str(e.exception))
+            self.assertEqual(os.listdir(tmp), [])
+
+    def test_a_link_out_of_the_private_copy_is_refused(self):
+        import shutil
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            src = os.path.join(td, "src")
+            os.makedirs(src)
+            open(os.path.join(src, "data.txt"), "w").close()
+            try:
+                os.symlink("data.txt", os.path.join(src, "inside"))
+            except OSError:
+                self.skipTest("this Windows account may not create symbolic links")
+            shutil.rmtree(fresh_copy(src))      # a relative link inside is fine
+            os.symlink(os.path.join(src, "data.txt"), os.path.join(src, "outside"))
+            with self.assertRaises(ValueError) as e:
+                fresh_copy(src)
+            self.assertIn("outside", str(e.exception))
+
+    def test_a_captured_file_is_whole_and_exact_or_refused(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as src, tempfile.TemporaryDirectory() as work:
+            text = "A\r\nB\rC\u2192" + "x" * 30000
+            with open(os.path.join(work, "a.md"), "wb") as f:
+                f.write(text.encode("utf-8"))
+            self.assertEqual(capture_artifacts(work, src) == {"a.md": text}, True)
+            cut = capture_artifacts(work, src, limit=10)["a.md"]
+            self.assertIn("cut at 10 of %d characters" % len(text), cut)   # never a silent cut
+            with open(os.path.join(work, "b.md"), "wb") as f:
+                f.write(b"ok \xff")
+            with self.assertRaises(ValueError) as e:
+                capture_artifacts(work, src)
+            self.assertIn("b.md", str(e.exception))
 
 
 if __name__ == "__main__":

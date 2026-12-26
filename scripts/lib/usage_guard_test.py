@@ -129,5 +129,49 @@ class GuardedRun(unittest.TestCase):
         self.assertIn("claude exit 2: boom", str(e.exception))
 
 
+class OutsideReview(unittest.TestCase):
+    """Outside review, December 2026."""
+
+    def test_a_unicode_line_separator_inside_a_reply_does_not_split_the_event(self):
+        # JSON may hold U+2028, U+2029 and U+0085 unescaped; splitlines() cut the event there, so
+        # the reply was lost or an earlier event's was used.
+        for ch in ("\u2028", "\u2029", "\u0085"):
+            out = '{"type":"result","result":"wrong"}\n{"type":"result","result":"a%sb"}\r\n' % ch
+            self.assertEqual(parse_stream(out)[0]["result"], "a%sb" % ch)
+
+    def test_events_that_cannot_be_read_are_skipped_not_a_crash(self):
+        good = '{"type":"result","result":"ok"}\n'
+        for bad in ('{"type":"result","result":"x","n":%s}\n' % ("1" * 5000),
+                    '{"a":' + "[" * 200000 + "\n"):
+            env, _ = parse_stream(bad + good)
+            self.assertEqual(env["result"], "ok")
+
+    def test_a_malformed_rate_limit_window_is_no_signal(self):
+        d = decide({"unifiedWindows": {"a": {"utilization": "0.9", "resetsAt": NOW + 9}, "b": 3}},
+                   0.8, NOW)
+        self.assertFalse(d["pause"])
+
+    def test_an_error_result_at_exit_zero_is_the_callers_error(self):
+        for env in ({"type": "result", "is_error": True, "result": '{"expectations": []}'},
+                    {"type": "result", "subtype": "error_during_execution", "result": "x"},
+                    {"type": "result"}):
+            with self.assertRaises(RuntimeError, msg=env):
+                guarded_run(["claude", "-p"], timeout=5, error=RuntimeError,
+                            run=lambda cmd, **kw: SimpleNamespace(returncode=0, stderr="",
+                                                                  stdout=stream(env)),
+                            gate=UsageGate(threshold=0.8, log=lambda m: None))
+
+    def test_every_caller_gets_utf8_pipes_with_line_ends_unchanged(self):
+        import subprocess, sys
+        code = ("import sys, json; b = sys.stdin.buffer.read(); sys.stdout.buffer.write(json.dumps("
+                "{'type': 'result', 'result': b.hex() + '\\u201d'}, "
+                "ensure_ascii=False).encode('utf-8'))")
+        real = subprocess.run
+        env = guarded_run(["claude", "-p"], timeout=60, error=RuntimeError, input="A\nB\r\n\u2192",
+                          gate=UsageGate(threshold=0.8, log=lambda m: None),
+                          run=lambda cmd, **kw: real([sys.executable, "-c", code], **kw))
+        self.assertEqual(env["result"], "A\nB\r\n\u2192".encode("utf-8").hex() + "\u201d")
+
+
 if __name__ == "__main__":
     unittest.main()

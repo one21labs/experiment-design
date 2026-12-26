@@ -34,17 +34,23 @@ def pause_at():
         return DEFAULT_PAUSE_AT
 
 
+def _num(v):
+    """A rate-limit figure, or 0 when the event holds something else there."""
+    return v if isinstance(v, (int, float)) else 0
+
+
 def decide(info, threshold, now):
     """-> {"pause": bool, "resume_at": epoch|None, "why": str}. Pause when the limit already
     rejected (status other than allowed) or any window's utilization >= threshold; resume after
     the LATEST reset among the windows that triggered (all must reopen)."""
     if not info:
         return {"pause": False, "resume_at": None, "why": "no rate-limit signal"}
-    windows = info.get("unifiedWindows") or {}
-    hot = {name: w for name, w in windows.items()
-           if (w.get("utilization") or 0) >= threshold and (w.get("resetsAt") or 0) > now}
+    windows = info.get("unifiedWindows")
+    hot = {name: w for name, w in (windows if isinstance(windows, dict) else {}).items()
+           if isinstance(w, dict)
+           and _num(w.get("utilization")) >= threshold and _num(w.get("resetsAt")) > now}
     rejected = info.get("status") not in (None, "allowed", "allowed_warning")
-    if rejected and not hot and (info.get("resetsAt") or 0) > now:
+    if rejected and not hot and _num(info.get("resetsAt")) > now:
         hot = {info.get("rateLimitType") or "limit": {"utilization": 1.0,
                                                       "resetsAt": info["resetsAt"]}}
     if not hot:
@@ -55,17 +61,40 @@ def decide(info, threshold, now):
             "why": ("REJECTED: " if rejected else f">= {threshold:.0%}: ") + why}
 
 
+def text_of(out, errors="replace"):
+    """What a program printed, as text: UTF-8 on every system. A str passes through."""
+    return out.decode("utf-8", errors) if isinstance(out, bytes) else (out or "")
+
+
+def envelope_error(env):
+    """Pure: why a CLI's JSON result envelope is a failed call and not a reply; None when it is a
+    reply. The CLI can report a failure at exit 0 (a spent balance, a turn limit), and the text it
+    then puts in `result` is its own, not the model's. Only an envelope marked type=result must
+    hold a `result` string: other CLIs name the field otherwise."""
+    if env.get("is_error") is True:
+        return f"is_error ({env.get('subtype') or 'no subtype'})"
+    if env.get("type") != "result":
+        return None
+    if env.get("subtype") not in (None, "success"):
+        return f"the result is an error: {env['subtype']}"
+    if not isinstance(env.get("result"), str) and env.get("structured_output") is None:
+        return "the result holds no reply text"
+    return None
+
+
 def parse_stream(stdout):
     """stream-json stdout -> (envelope, rate_limit_info). Also accepts a plain single-object
     --output-format json body, so older callers and test fakes keep working."""
     envelope, info = None, None
-    for line in (stdout or "").splitlines():
+    # Events end at a line feed only: splitlines() also cuts at U+2028, U+2029 and U+0085, which
+    # JSON allows unescaped inside a string, and a reply holding one was lost.
+    for line in (stdout or "").split("\n"):
         line = line.strip()
         if not line.startswith("{"):
             continue
         try:
             ev = json.loads(line)
-        except json.JSONDecodeError:
+        except (ValueError, RecursionError):  # ValueError: also an integer over Python's limit
             continue
         if not isinstance(ev, dict):
             continue
@@ -137,21 +166,36 @@ MAX_LIMIT_WAITS = 3
 def guarded_run(cmd, timeout, error, gate=None, run=None, **kw):
     """Run a `claude -p ... --output-format json` argv under the gate -> the result envelope.
     Raises `error` on timeout or failure, with the same messages the callers always raised; a
-    call the limit REJECTED waits for the reset and is re-issued (up to MAX_LIMIT_WAITS)."""
+    call the limit REJECTED waits for the reset and is re-issued (up to MAX_LIMIT_WAITS).
+    `input` goes in as UTF-8 bytes with its own line ends, and the output is read as UTF-8, on
+    every system and for every caller (text mode is cp1252 on Windows and rewrites "\n")."""
     gate = gate or GATE
+    for k in ("text", "encoding", "errors"):
+        kw.pop(k, None)
+    if isinstance(kw.get("input"), str):
+        try:
+            kw["input"] = kw["input"].encode("utf-8")
+        except UnicodeEncodeError as e:
+            raise error(f"prompt cannot be sent as UTF-8 ({e.reason}, character {e.start}): claude "
+                        f"not run")
     for _ in range(MAX_LIMIT_WAITS + 1):
         gate.wait()
         try:
-            r = (run or subprocess.run)(streaming(cmd), capture_output=True, text=True,
-                                        timeout=timeout, **kw)
+            r = (run or subprocess.run)(streaming(cmd), capture_output=True, timeout=timeout,
+                                        **kw)
         except subprocess.TimeoutExpired:
             raise error(f"claude timeout after {timeout}s")
-        envelope, info = parse_stream(r.stdout)
+        stdout, stderr = text_of(r.stdout), text_of(r.stderr)
+        envelope, info = parse_stream(stdout)
         d = gate.observe(info)
         if r.returncode == 0 and envelope is not None:
-            return envelope
+            failed = envelope_error(envelope)
+            if not failed:
+                return envelope
+            if not (d and d["pause"] and "REJECTED" in d["why"]):
+                raise error(f"claude exit 0, but {failed}: {str(envelope.get('result'))[-200:]}")
         if not (d and d["pause"] and "REJECTED" in d["why"]):
             break
     if r.returncode != 0:
-        raise error(f"claude exit {r.returncode}: {(r.stderr or '')[-300:]}")
-    raise error(f"claude returned no result event: {(r.stdout or '')[-300:]!r}")
+        raise error(f"claude exit {r.returncode}: {stderr[-300:]}")
+    raise error(f"claude returned no result event: {stdout[-300:]!r}")

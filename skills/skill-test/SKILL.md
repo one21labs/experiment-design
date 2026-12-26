@@ -22,7 +22,13 @@ paid run whose steps are missing; you choose what to measure and say what the ve
 
 Efficient means used well, not used least: pay for a run that settles the question, or do not run it.
 
-`python3` below is `python` where there is no `python3`, as on Windows (Python 3.9+). Everything here runs on Windows, macOS and Linux.
+`python3` below is `python` where there is no `python3`, as on Windows (Python 3.9+). Everything here runs on Windows, macOS and Linux,
+except `--substrate promptfoo`, which needs WSL on Windows.
+
+The commands are written for Bash; on Windows, Git Bash takes them as they are. For Windows
+PowerShell 5.1, put the command on one line, write the script's full path in place of
+`${CLAUDE_PLUGIN_ROOT}/...`, and write each double quote inside a JSON argv as `\"`
+(`--with-cmd '[\"C:/bin/claude.exe\", \"-p\"]'`): it strips the bare ones, and the JSON no longer parses.
 
 ## 1. Make the question clear
 
@@ -55,7 +61,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bench_skill.py" --evals <evals.json> --de
   [--judge auto] [--substrate native|promptfoo] [--reps 3] [--practical <bar>] --yes
 ```
 
-- **Without `--yes`** it prints the cost and what is still missing, and spends nothing.
+- **Without `--yes`** it prints the cost and what is still missing, and spends nothing. It also refuses before any
+  spend when two evals share an id, or when an arm's or a check's program cannot be started.
 - **The pilot** is a run of at most 3 tasks with `--reps 1`; it needs no design. Read its replies, and take the tokens for `usage` from it.
 - **The design** has `question`, `if_keep`, `if_cut`, `goal`, `known`, `pilot`, `usage` and, for a large run, `review`. Fields and an example:
   [files.md](../compare/references/files.md). A light run (up to 300,000 tokens) needs one sentence for `goal` and for `known`.
@@ -66,8 +73,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bench_skill.py" --evals <evals.json> --de
   `evals/evals.json` as it is (skill-creator's schema). An expectation that can execute is
   `{text, check:[absolute argv]}`, graded by script, not the judge
   ([empirical-evals.md](references/empirical-evals.md#grading-reliability-with-a-same-family-judge-adr-0019)). Arms differ ONLY in skill loading (arm
-  symmetry) — the task is appended as the final CLI arg. Arms run from an empty temp dir, so every
-  path in `--with-cmd`/`--without-cmd` must be absolute. Both arms still see your installed
+  symmetry) — the task is appended as the final CLI arg. Arms run in an empty temp dir
+  (with `native`, one per call), so every path in `--with-cmd`/`--without-cmd` must be absolute. Both arms still see your installed
   plugins, account-synced skills and CLAUDE.md unless locked down: a credentials-only
   `CLAUDE_CONFIG_DIR`, `--disable-slash-commands --strict-mcp-config` on both arms, and the skill
   injected in the with-arm via `--append-system-prompt-file` — or the result is a confounded null.
@@ -80,6 +87,9 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/bench_skill.py" --evals <evals.json> --de
   `PYTHONUTF8=1` for an arm that is a Python wrapper. Windows has no `/usr/bin/env`, so set
   `CLAUDE_CONFIG_DIR` in the shell before the command instead of as an `env` prefix in each
   arm; the lock-down check reads it from there.
+- A check that ends in an uncaught Python exception is scored "not met" (exit 1) but named in the
+  report under `checks_that_crashed`. Read those before the verdict: the check may be at fault,
+  not the reply.
 - `--substrate` selects the generation runner; see [substrate.md](references/substrate.md).
 - `--reps` (default 3): generations per task x arm — a single pass cannot separate reliably-good
   from lucky (ADR 0058); use 1 only for the pilot.
