@@ -28,7 +28,9 @@ Efficient means used well, not used least: pay for a run that settles the questi
 
 Say back which skill, which decision the test serves, and which result would change that decision. Ask the user about whatever you
 would have to guess, before anything is run: a sound test of the wrong question is wasted whole. When the request already says it
-all, confirm it in one line and go on. Then pick what answers it:
+all, confirm it in one line and go on. "Test my skill" does not say it: the skill's worth, its loading and its steps are three different
+tests, and what the user would do with each result decides which one to run. Ask that in the same reply as anything else that is
+missing, such as a path. Then pick what answers it:
 
 | The question | Use |
 |---|---|
