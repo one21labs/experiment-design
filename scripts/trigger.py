@@ -62,7 +62,7 @@ def plant(skill, work, description):
     text = with_field(text, "name", name)
     if description != AS_WRITTEN:
         text = with_field(text, "description", json.dumps(description, ensure_ascii=False))
-    (to / "SKILL.md").write_text(text, encoding="utf-8", newline="\n")
+    (to / "SKILL.md").write_bytes(text.encode("utf-8"))  # not write_text(newline=): Python 3.9 has no such option
     return name
 
 
@@ -177,7 +177,7 @@ def one(job):
     finally:
         shutil.rmtree(work, ignore_errors=True)
     file = f"query-{n:02d}-description-{k + 1}-run-{repeat}.jsonl"
-    (a.out / file).write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records), encoding="utf-8", newline="\n")
+    (a.out / file).write_bytes("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records).encode("utf-8"))
     return {"query": row["query"], "should_trigger": row["should_trigger"], "description": k, "run": repeat, "loaded": loaded, "why": why,
             "skills_called": skills_called(records), "stream": file}
 
@@ -271,9 +271,9 @@ def main(argv=None, claude=None):
     with ThreadPoolExecutor(a.at_once) as pool:
         runs = list(pool.map(one, jobs))
     queries = per_query(runs)
-    (a.out / "summary.json").write_text(json.dumps({"model": a.model, "skill": a.installed or a.skill_path.name, "installed": bool(a.installed),
+    (a.out / "summary.json").write_bytes((json.dumps({"model": a.model, "skill": a.installed or a.skill_path.name, "installed": bool(a.installed),
                                                     "descriptions": descriptions, "queries": queries, "runs": runs}, indent=1,
-                                                   ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+                                                   ensure_ascii=False) + "\n").encode("utf-8"))
     show(runs, queries, descriptions)
     if any(r["loaded"] is None for r in runs):
         print("\nNext: some runs say nothing. Mend the cause named above and run again in a new folder; do not read the rest as a result.")

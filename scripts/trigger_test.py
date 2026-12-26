@@ -9,6 +9,7 @@ import tempfile
 import time
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import trigger as t
@@ -76,6 +77,14 @@ class WhatCountsAsLoaded(Base):
     def test_a_skill_call_with_the_exact_name(self):
         self.assertIs(self.loaded([INIT, LOAD, END]), True)
         self.assertIs(self.loaded([INIT, calls(("Skill", {"skill": "other"})), END]), False)
+
+    def test_it_runs_where_write_text_takes_no_newline(self):
+        """Python 3.9, which a Mac ships, has Path.write_text(data, encoding, errors) and no `newline`."""
+        def as_in_39(self, data, encoding=None, errors=None):
+            with self.open("w", encoding=encoding, errors=errors) as f:
+                return f.write(data)
+        with mock.patch.object(Path, "write_text", as_in_39):
+            self.assertIs(self.loaded([INIT, LOAD, END]), True)
 
     def test_reading_its_file(self):
         self.assertIs(self.loaded([INIT, calls(("Read", {"file_path": "C:\\\\x\\\\.claude\\\\skills\\\\{NAME}\\\\SKILL.md"})), END]), True)
